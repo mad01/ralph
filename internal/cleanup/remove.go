@@ -31,28 +31,17 @@ func (o RunOptions) out() io.Writer {
 	return o.Out
 }
 
-// Run applies the diff between prev and next manifests, honoring each
-// recipe's delete_behavior. Filesystem-removable kinds (symlinks, copies,
-// directories, install_paths) go through state.SafeRemove. Repos are always
-// abandoned (auto-removal disabled in v1). Shell aliases/functions/env,
-// packages, and builds are tracked but their "removal" is "stop emitting":
-// handled implicitly by the corresponding generators
-// (shell.GenerateShellConfigs, etc.) when the recipe drops out of the merged
-// config. Run logs them as abandoned-by-design so the user can see they were
-// noticed.
-//
-// Reports counts via opts.Phase. opts.Out receives per-action lines (one per
-// file removed/abandoned).
+// Run removes the orphans of state.Diff(prev, next), honoring each recipe's
+// delete_behavior. A filesystem artifact is removed only through
+// state.SafeRemove. Repos, package clones and named items (shell items,
+// packages, builds) are logged as abandoned, never removed.
 //
 // opts.Protected is the cross-recipe set of paths still declared by the
 // active config (see ProtectedPaths); any such path is kept, never removed,
 // even when prev attributed it to a now-orphaned recipe name (docs/adr/0001).
-// The caller passes it explicitly so `ralph clean --recipe X` can protect
-// against the full manifest, not just the single recipe it scoped the diff to.
 //
 // Returns the artifacts that failed removal, keyed by recipe, so the caller can
-// re-track them (state.MergeRetry) and retry on the next run instead of dropping
-// them from the manifest as permanent garbage after one transient failure.
+// re-track them (state.MergeRetry) and retry on the next run.
 func Run(prev, next *state.RecipeState, opts RunOptions) map[string]state.RecipeArtifacts {
 	orphans := state.Diff(prev, next)
 	if len(orphans) == 0 {

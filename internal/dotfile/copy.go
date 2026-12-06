@@ -51,7 +51,6 @@ func CopyFile(
 		}
 	}
 
-	// Handle existing target file
 	targetInfo, err := os.Lstat(absoluteTarget)
 	if err == nil {
 		// Short-circuit: a target already holding the source content needs no

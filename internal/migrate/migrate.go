@@ -78,7 +78,6 @@ func CheckMigration(cfg *config.Config) (*MigrationPlan, error) {
 		return nil, fmt.Errorf("failed to expand dotfiles repo path: %w", err)
 	}
 
-	// Get all legacy path mappings
 	legacyPaths := config.GetAllLegacyPaths(cfg)
 
 	plan := &MigrationPlan{
@@ -86,7 +85,6 @@ func CheckMigration(cfg *config.Config) (*MigrationPlan, error) {
 		LegacyPathMap: legacyPaths,
 	}
 
-	// Check each dotfile
 	for name, df := range cfg.Dotfiles {
 		result := checkSymlink(name, df, expandedRepoPath, legacyPaths)
 		plan.Results = append(plan.Results, result)
@@ -119,7 +117,6 @@ func checkSymlink(
 ) MigrationResult {
 	result := MigrationResult{}
 
-	// Expand target path
 	expandedTarget, err := config.ExpandPath(df.Target)
 	if err != nil {
 		result.Status = StatusError
@@ -128,11 +125,9 @@ func checkSymlink(
 	}
 	result.Target = expandedTarget
 
-	// Calculate expected source path
 	expectedSource := config.JoinSourcePath(repoPath, df.Source)
 	result.NewSource = expectedSource
 
-	// Check if target exists
 	info, err := os.Lstat(expandedTarget)
 	if os.IsNotExist(err) {
 		result.Status = StatusNotExist
@@ -150,13 +145,11 @@ func checkSymlink(
 		return result
 	}
 
-	// Check if it's a symlink
 	if info.Mode()&os.ModeSymlink == 0 {
 		result.Status = StatusNotSymlink
 		return result
 	}
 
-	// Read the symlink target
 	linkDest, err := os.Readlink(expandedTarget)
 	if err != nil {
 		result.Status = StatusError
@@ -165,20 +158,16 @@ func checkSymlink(
 	}
 	result.CurrentSource = linkDest
 
-	// Check if symlink already points to the correct location
 	if linkDest == expectedSource {
 		result.Status = StatusAlreadyCorrect
 		return result
 	}
 
-	// Check if symlink points to a legacy path
 	for oldPath, newPath := range legacyPaths {
 		oldAbsPath := filepath.Join(repoPath, oldPath)
 		newAbsPath := filepath.Join(repoPath, newPath)
 
-		// Check if current link destination matches or ends with the old path
 		if linkDest == oldAbsPath || strings.HasSuffix(linkDest, "/"+oldPath) {
-			// Verify the new path matches our expected source
 			if newAbsPath == expectedSource || strings.HasSuffix(expectedSource, "/"+newPath) {
 				result.Status = StatusNeedsUpdate
 				return result
@@ -186,7 +175,6 @@ func checkSymlink(
 		}
 	}
 
-	// Symlink points somewhere else - check if it's broken
 	if _, err := os.Stat(linkDest); os.IsNotExist(err) {
 		result.Status = StatusBroken
 		return result
@@ -215,12 +203,10 @@ func ExecuteMigration(w io.Writer, plan *MigrationPlan, dryRun bool) error {
 			continue
 		}
 
-		// Remove old symlink
 		if err := os.Remove(result.Target); err != nil {
 			return fmt.Errorf("failed to remove old symlink %s: %w", result.Target, err)
 		}
 
-		// Create new symlink
 		if err := os.Symlink(result.NewSource, result.Target); err != nil {
 			return fmt.Errorf(
 				"failed to create new symlink %s -> %s: %w",

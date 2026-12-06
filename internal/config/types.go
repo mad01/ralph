@@ -23,7 +23,7 @@ type Config struct {
 	// only via the machine-local config.local.toml overlay.
 	Profiles []string `toml:"profiles,omitempty"`
 
-	// loadedRecipes stores metadata about loaded recipes for migration support.
+	// LoadedRecipes holds metadata about each loaded recipe.
 	// This is populated during config loading and not from the TOML file.
 	LoadedRecipes []LoadedRecipeInfo `toml:"-"`
 

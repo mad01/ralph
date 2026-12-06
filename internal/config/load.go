@@ -63,12 +63,10 @@ func LoadConfigWithOptions(opts LoadOptions) (*Config, error) {
 		return nil, err
 	}
 
-	// Validate the base config first
 	if err := ValidateConfig(cfg); err != nil {
 		return nil, fmt.Errorf("configuration validation failed: %w", err)
 	}
 
-	// Process recipes if configured
 	currentHost := opts.Host
 	if currentHost == "" {
 		currentHost = GetCurrentHost()

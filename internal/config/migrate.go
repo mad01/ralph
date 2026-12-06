@@ -28,7 +28,6 @@ func MigrateFromLegacy(w io.Writer) error {
 		return nil
 	}
 
-	// If old config dir exists, rename it
 	if _, err := os.Stat(oldDir); err == nil {
 		if err := os.Rename(oldDir, newDir); err != nil {
 			return fmt.Errorf(

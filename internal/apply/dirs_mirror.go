@@ -94,7 +94,6 @@ func openMirror(s *sequence, dm config.DirMirror) ([]os.DirEntry, *mirrorFailure
 			"failed to expand source path: %v", err)
 	}
 
-	// Ensure source directory exists
 	srcInfo, err := os.Stat(absoluteSource)
 	if err != nil {
 		return nil, mirrorFail(err, fmt.Sprintf("source not found: %v", err),
@@ -105,7 +104,6 @@ func openMirror(s *sequence, dm config.DirMirror) ([]os.DirEntry, *mirrorFailure
 		return nil, mirrorFail(err, err.Error(), "%v", err)
 	}
 
-	// Read entries from source directory
 	entries, err := os.ReadDir(absoluteSource)
 	if err != nil {
 		return nil, mirrorFail(err, fmt.Sprintf("read source dir: %v", err),
@@ -118,7 +116,6 @@ func openMirror(s *sequence, dm config.DirMirror) ([]os.DirEntry, *mirrorFailure
 			"failed to expand target path: %v", err)
 	}
 
-	// Ensure target directory exists
 	if !s.opts.DryRun {
 		if err := os.MkdirAll(expandedTarget, 0o755); err != nil {
 			return nil, mirrorFail(err, fmt.Sprintf("create target dir: %v", err),

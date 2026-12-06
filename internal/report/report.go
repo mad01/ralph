@@ -41,7 +41,7 @@ func (s Status) String() string {
 type Verbosity int
 
 const (
-	VerbosityNormal  Verbosity = iota // show fail + warn detail lines
+	VerbosityNormal  Verbosity = iota // show fail, warn and skip detail lines
 	VerbosityQuiet                    // show only fail detail lines, skip clean phases
 	VerbosityVerbose                  // show all items including ok/skip
 )
@@ -315,7 +315,9 @@ func (r *Report) WriteJSON(w io.Writer, dryRun bool) error {
 	return err
 }
 
-// PrintSummary writes the end-of-run summary to w.
+// PrintSummary writes the end-of-run summary to w. Quiet shows only phases
+// with a failure, and only FAIL lines. Normal shows phases with a failure or
+// a warning: FAIL, WARN and SKIP lines. Verbose shows every phase and line.
 func (r *Report) PrintSummary(w io.Writer, v Verbosity) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "--- Summary ---")
@@ -331,22 +333,15 @@ func (r *Report) PrintSummary(w io.Writer, v Verbosity) {
 		totalFail += fail
 		totalSkip += skip
 
-		// In quiet mode, skip phases with no failures.
 		if v == VerbosityQuiet && fail == 0 {
 			continue
 		}
-		// In normal mode, skip phases with no issues.
 		if v == VerbosityNormal && fail == 0 && warn == 0 {
 			continue
 		}
 
-		// Print phase count line.
 		fmt.Fprintf(w, "%s: %s\n", p.Name, formatCounts(ok, warn, fail, skip))
 
-		// Print detail lines based on verbosity.
-		// Normal: FAIL + WARN + SKIP.
-		// Verbose: everything including OK.
-		// Quiet: FAIL only (warnings and skips suppressed, clean phases skipped above).
 		for _, s := range p.Steps {
 			switch {
 			case s.Status == StatusFail:
@@ -377,7 +372,6 @@ func (r *Report) PrintSummary(w io.Writer, v Verbosity) {
 		}
 	}
 
-	// Totals line.
 	fmt.Fprintln(w)
 	parts := []string{color.GreenString("%d ok", totalOK)}
 	if totalWarn > 0 {
@@ -471,7 +465,6 @@ func (r *Report) PrintDoctorSummary(w io.Writer, v Verbosity, showAll bool) {
 	totalOK, totalWarn, totalFail, _ := r.TotalCounts()
 	hasIssues := totalWarn > 0 || totalFail > 0
 
-	// All healthy: one line
 	if !hasIssues && !showAll {
 		fmt.Fprintf(w, "Your dotfiles are ready to ralph. %s\n", color.GreenString("✓"))
 		return
@@ -504,7 +497,6 @@ func (r *Report) PrintDoctorSummary(w io.Writer, v Verbosity, showAll bool) {
 			}
 		}
 
-		// Show item details
 		expand := showAll || g.hasIssues()
 		if expand {
 			for _, s := range g.steps {

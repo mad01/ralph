@@ -34,7 +34,6 @@ Inspired by tools like Starship, it uses a TOML configuration file to define how
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	Run: func(cmd *cobra.Command, args []string) {
-		// Default action when ralph is run without subcommands
 		fmt.Println("Use 'ralph --help' for more information.")
 	},
 	// This hook runs for every subcommand. A subcommand that defines its own
@@ -80,7 +79,7 @@ func requireOutputSupported(cmd *cobra.Command) error {
 }
 
 var (
-	dryRun       bool   // Global variable for the dry-run flag
+	dryRun       bool
 	verbose      bool   // Show all items in summary (including OK and skip)
 	quiet        bool   // Show only failures in summary
 	outputFormat string // Output format: "text" (default) or "json"
@@ -151,7 +150,7 @@ func signalExitCode(sig os.Signal) int {
 	return 1
 }
 
-func init() { // This init is for the package, not a specific command
+func init() {
 	rootCmd.PersistentFlags().
 		BoolVarP(&dryRun, "dry-run", "n", false, "Show what changes would be made without actually making them")
 	rootCmd.PersistentFlags().

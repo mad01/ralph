@@ -117,7 +117,6 @@ func ResolvePackagePaths(name string, pkg config.Package, packagesDir string) co
 			}
 		}
 	} else {
-		// Local package
 		if resolved.WorkingDir != "" {
 			expandedDir, err := config.ExpandPath(resolved.WorkingDir)
 			if err == nil {
@@ -686,7 +685,6 @@ func gitClone(
 		return nil
 	}
 
-	// Ensure parent directory exists
 	parentDir := filepath.Dir(target)
 	if err := os.MkdirAll(parentDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create parent directory: %w", err)

@@ -47,14 +47,12 @@ func SetRecipeOverride(configPath, recipeName string, enable bool) error {
 	// Validate the modified file parses as valid TOML.
 	var cfg Config
 	if _, err := toml.Decode(modified, &cfg); err != nil {
-		// Rollback: restore original content from backup.
 		if rbErr := os.Rename(bakPath, configPath); rbErr != nil {
 			return fmt.Errorf("TOML validation failed (%w) and rollback failed: %v", err, rbErr)
 		}
 		return fmt.Errorf("TOML validation failed, rolled back: %w", err)
 	}
 
-	// Clean up backup on success.
 	os.Remove(bakPath)
 	return nil
 }
@@ -70,7 +68,6 @@ func applyOverride(content, recipeName string, enable bool) (string, error) {
 	bareHeader := fmt.Sprintf(`[recipes_config.overrides.%s]`, recipeName)
 	quotedHeader := fmt.Sprintf(`[recipes_config.overrides."%s"]`, recipeName)
 
-	// Find the section in the content.
 	sectionStart := -1
 	headerLine := ""
 	lines := strings.Split(content, "\n")
@@ -85,11 +82,9 @@ func applyOverride(content, recipeName string, enable bool) (string, error) {
 	}
 
 	if sectionStart >= 0 {
-		// Section exists — find and update or insert the enable line.
 		return updateExistingSection(lines, sectionStart, headerLine, enableVal)
 	}
 
-	// Section doesn't exist — append it.
 	return appendNewSection(content, recipeName, enableVal), nil
 }
 
@@ -138,7 +133,6 @@ func updateExistingSection(lines []string, sectionStart int, _, enableVal string
 		}
 	}
 
-	// No enable line found in the section — insert one after the header.
 	newLine := fmt.Sprintf("enable = %s", enableVal)
 	updated := make([]string, 0, len(lines)+1)
 	updated = append(updated, lines[:sectionStart+1]...)
@@ -177,7 +171,6 @@ func RemoveRecipeOverride(configPath, recipeName string) error {
 	modified := removeOverride(original, recipeName)
 
 	if modified == original {
-		// Nothing changed — clean up backup and return.
 		os.Remove(bakPath)
 		return nil
 	}
@@ -189,14 +182,12 @@ func RemoveRecipeOverride(configPath, recipeName string) error {
 	// Validate the modified file parses as valid TOML.
 	var cfg Config
 	if _, err := toml.Decode(modified, &cfg); err != nil {
-		// Rollback: restore original content from backup.
 		if rbErr := os.Rename(bakPath, configPath); rbErr != nil {
 			return fmt.Errorf("TOML validation failed (%w) and rollback failed: %v", err, rbErr)
 		}
 		return fmt.Errorf("TOML validation failed, rolled back: %w", err)
 	}
 
-	// Clean up backup on success.
 	os.Remove(bakPath)
 	return nil
 }
@@ -209,7 +200,6 @@ func removeOverride(content, recipeName string) string {
 
 	lines := strings.Split(content, "\n")
 
-	// Find the section.
 	sectionStart := -1
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
@@ -250,12 +240,10 @@ func removeOverride(content, recipeName string) string {
 	}
 
 	if enableLineIdx < 0 {
-		// No enable line in the section — nothing to remove.
 		return content
 	}
 
 	if hasOtherFields {
-		// Other fields exist — only remove the enable line.
 		result := make([]string, 0, len(lines)-1)
 		result = append(result, lines[:enableLineIdx]...)
 		result = append(result, lines[enableLineIdx+1:]...)
@@ -279,7 +267,6 @@ func removeOverride(content, recipeName string) string {
 // appendNewSection appends a new [recipes_config.overrides.<name>] section
 // at the end of the config file.
 func appendNewSection(content, recipeName, enableVal string) string {
-	// Ensure file ends with a newline before appending.
 	if !strings.HasSuffix(content, "\n") {
 		content += "\n"
 	}

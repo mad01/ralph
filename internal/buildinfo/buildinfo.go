@@ -4,18 +4,9 @@
 // .goreleaser.yml); whatever the linker did not set is recovered from the
 // metadata the Go toolchain stamps into every binary.
 //
-// It backs `ralph version -o json`, the cross-tool convention sibling tools
-// follow so a single probe can ask any of them what build it is:
-//
-//	{
-//	  "version": "2917e73",
-//	  "commit": "2917e735a634884fa21ff45a833e2067dc2236be",
-//	  "tag": "v0.1.0",
-//	  "build_time": "2026-08-13T19:40:11Z"
-//	}
-//
-// All four keys are always present. A value the build could not determine is
-// the empty string, so consumers parse one fixed shape.
+// It backs `ralph version -o json`, which prints the four values as one object.
+// Every key is always present, and a value the build could not determine is
+// the empty string (docs/adr/0009).
 package buildinfo
 
 import (
@@ -42,8 +33,7 @@ var (
 )
 
 // Info is the build metadata of a ralph-convention binary. The JSON field
-// names are the frozen cross-tool contract — every field is emitted, empty
-// when unknown.
+// names are frozen: other tools read them (docs/adr/0009).
 type Info struct {
 	Version   string `json:"version"`
 	Commit    string `json:"commit"`

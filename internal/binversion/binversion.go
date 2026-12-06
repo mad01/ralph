@@ -1,19 +1,7 @@
-// Package binversion probes an installed binary for the build it reports,
-// following ralph's cross-tool convention: a tool exposes a `version`
-// subcommand that, with `-o json`, prints a single JSON object of the form
-//
-//	{
-//	  "version": "<short sha, or release tag>",
-//	  "commit": "<full sha the binary was built from>",
-//	  "tag": "<last release tag>",
-//	  "build_time": "<UTC RFC3339>"
-//	}
-//
-// This lets tooling ask a binary what build it is in a uniform way. ralph's own
-// `ralph version -o json` emits this shape (see internal/buildinfo); sibling
-// tools are expected to do the same so a single probe works across the whole
-// fleet. Tools predating the wider contract emit version alone — the extra
-// fields simply come back empty, which every caller must tolerate.
+// Package binversion probes an installed binary for the build it reports
+// through `<binary> version -o json`, the object buildinfo.Info holds. A tool
+// that predates the four-key object reports version alone, so every caller
+// must accept empty fields (docs/adr/0009).
 package binversion
 
 import (

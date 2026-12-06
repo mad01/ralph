@@ -1,8 +1,7 @@
-// Package apply runs ralph's apply sequence: the ordered phases that make the
-// machine match the merged config (pre-apply hooks, directories, dirs_mirror
-// entries, repos, dotfiles, shell config, tool checks, builds and packages,
-// post-apply hooks), then records the recipe-state manifest and, when asked,
-// removes orphaned recipe artifacts through package cleanup.
+// Package apply runs ralph's apply sequence: the ordered phases (phases, below)
+// that make the machine match the merged config. It then records the
+// recipe-state manifest and, when asked, removes orphaned recipe artifacts
+// through package cleanup.
 //
 // Each phase pairs a run step, which applies its items, with a declare step,
 // which records the tracked artifacts those items produce. Run walks the

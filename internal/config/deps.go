@@ -105,7 +105,6 @@ func CrossWaveDependencyWarnings(builds map[string]Build, packages map[string]Pa
 // dependencies come first, with ties broken alphabetically (Kahn's algorithm).
 // Returns an error if a dependency cycle is detected.
 func TopologicalSort(builds map[string]Build, packages map[string]Package) ([]string, error) {
-	// Collect all node keys.
 	nodes := make(map[string]bool)
 	for name := range builds {
 		nodes["builds."+name] = true
@@ -140,7 +139,6 @@ func TopologicalSort(builds map[string]Build, packages map[string]Package) ([]st
 		}
 	}
 
-	// Process package dependencies.
 	for name, pkg := range packages {
 		key := "packages." + name
 		for _, dep := range pkg.DependsOn {
@@ -168,7 +166,6 @@ func TopologicalSort(builds map[string]Build, packages map[string]Package) ([]st
 		queue = queue[1:]
 		order = append(order, current)
 
-		// For each dependent of current, reduce in-degree.
 		for _, dep := range dependents[current] {
 			inDegree[dep]--
 			if inDegree[dep] == 0 {
