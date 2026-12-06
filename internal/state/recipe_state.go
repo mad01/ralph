@@ -83,9 +83,9 @@ type RecipeArtifacts struct {
 	InstallPaths   []string  `json:"install_paths,omitempty"`
 	PackageClones  []string  `json:"package_clones,omitempty"`
 	// Uninstall hooks are recipe-level shell commands persisted at apply
-	// time so cleanup can run them when the recipe becomes an orphan (even
-	// if its recipe.toml is gone from disk). Order matters, so unlike the
-	// artifact lists these are never sorted or deduped.
+	// time so cleanup can run them after the recipe is gone. Order matters,
+	// so unlike the artifact lists these are never sorted or deduped
+	// (docs/adr/0002).
 	PreUninstall  []string `json:"pre_uninstall,omitempty"`
 	PostUninstall []string `json:"post_uninstall,omitempty"`
 	// PendingRemoval marks a recipe that is gone from the config and kept in
@@ -109,7 +109,7 @@ func getStatePathInternal() (string, error) {
 // ErrCorrupt marks a state file that exists and was read but does not parse.
 // Load wraps it, so callers tell it apart from a read error with errors.Is: a
 // corrupt file can be moved aside (MoveCorruptAside), while a read error
-// (permissions, I/O) may hide a good file.
+// (permissions, I/O) may hide a good file (docs/adr/0004).
 var ErrCorrupt = errors.New("parse recipe state")
 
 // New returns an empty recipe state at the current schema version.
@@ -215,12 +215,8 @@ func (s *RecipeState) AddArtifact(recipe string, kind ArtifactKind, value string
 }
 
 // AllInstallPaths returns the set (filepath.Clean'd) of every install_path
-// tracked across all recipes in the state. Cleanup uses this against the
-// intended manifest to protect a still-declared binary from removal even when
-// the previous state attributed it to a different recipe name (renamed,
-// re-attributed across ralph versions, or moved between recipes). Without this
-// cross-recipe view, Diff — which keys orphans by recipe name — would treat a
-// live, still-declared binary as an orphan and delete it.
+// tracked across all recipes in the state. Cleanup protects still-declared
+// paths through AllPaths, which covers install_paths too (docs/adr/0001).
 func (s *RecipeState) AllInstallPaths() map[string]bool {
 	out := map[string]bool{}
 	if s == nil {
@@ -235,13 +231,11 @@ func (s *RecipeState) AllInstallPaths() map[string]bool {
 }
 
 // AllPaths returns the set (filepath.Clean'd) of every filesystem-removable
-// path tracked across all recipes — symlinks, dir-symlinks, copies, directories,
+// path tracked across all recipes: symlinks, dir-symlinks, copies, directories,
 // and install_paths. Cleanup uses this against the intended manifest to protect
-// ANY path still declared by an active recipe from removal, regardless of which
-// recipe name the previous state attributed it to. This is the cross-recipe
-// guard that makes a recipe rename safe: the artifacts the new name re-created
-// this apply are not deleted as orphans of the old name. Package clones and
-// repos are excluded because they are never auto-removed anyway.
+// any path still declared by an active recipe, whichever recipe name the
+// previous state attributed it to (docs/adr/0001). Package clones and repos are
+// excluded because they are never auto-removed anyway.
 func (s *RecipeState) AllPaths() map[string]bool {
 	out := map[string]bool{}
 	if s == nil {
@@ -265,11 +259,11 @@ func (s *RecipeState) AllPaths() map[string]bool {
 // MergeRetry re-tracks artifacts that failed removal during cleanup so the next
 // run retries them, instead of dropping them from the manifest as permanent
 // garbage after a single transient failure. Only filesystem paths are merged;
-// uninstall hooks and names (packages/builds/shell) are deliberately excluded —
-// the hooks already ran this cleanup and must not re-fire on the retry pass.
-// Save dedupes, so re-adding an already-tracked path is harmless. A recipe
-// absent from s is gone from the config, so its entry is marked
-// PendingRemoval.
+// uninstall hooks and names (packages/builds/shell) are deliberately excluded.
+// The hooks already ran this cleanup and must not re-fire on the retry pass
+// (docs/adr/0002). Save dedupes, so re-adding an already-tracked path is
+// harmless. A recipe absent from s is gone from the config, so its entry is
+// marked PendingRemoval.
 func (s *RecipeState) MergeRetry(recipe string, art RecipeArtifacts) {
 	if recipe == "" || !art.HasAny() {
 		return
@@ -296,10 +290,10 @@ func (s *RecipeState) MergeRetry(recipe string, art RecipeArtifacts) {
 }
 
 // CarryOrphans records orphans (Diff(prev, s)) in s when a run does not remove
-// them, so the next cleanup still finds them. A recipe gone entirely is kept
-// whole, uninstall hooks included, and marked PendingRemoval. A recipe still
-// in s gets its dropped artifacts appended to its own lists and no hooks, so
-// the next Diff reports exactly those artifacts again. Compute any
+// them, so the next cleanup still finds them (docs/adr/0003). A recipe gone
+// entirely is kept whole, uninstall hooks included, and marked PendingRemoval.
+// A recipe still in s gets its dropped artifacts appended to its own lists and
+// no hooks, so the next Diff reports exactly those artifacts again. Compute any
 // cross-recipe guard set (AllPaths) before calling: a carried path is not
 // claimed by an active recipe.
 func (s *RecipeState) CarryOrphans(orphans map[string]RecipeArtifacts) {
@@ -412,11 +406,8 @@ func Diff(prev, next *RecipeState) map[string]RecipeArtifacts {
 			InstallPaths:   missing(prevArt.InstallPaths, nextArt.InstallPaths),
 			PackageClones:  missing(prevArt.PackageClones, nextArt.PackageClones),
 		}
-		// Uninstall hooks tear down the whole service (t-man remove, rm -rf of a
-		// data dir), so they run ONLY when the recipe is gone entirely. A recipe
-		// that merely dropped one artifact (still present in next) keeps its
-		// service intact — attaching its hooks here would deregister a live
-		// service on an unrelated edit.
+		// Uninstall hooks run only when the recipe is gone entirely. A recipe
+		// still present in next gets none (docs/adr/0002).
 		if !stillPresent {
 			orphans.PreUninstall = prevArt.PreUninstall
 			orphans.PostUninstall = prevArt.PostUninstall

@@ -8,8 +8,7 @@
 // which records the tracked artifacts those items produce. Run walks the
 // phase list calling run; IntendedManifest walks the same list calling
 // declare. Per item type, run and declare share the helper that derives the
-// artifact, so the manifest cleanup diffs against cannot drift from what the
-// phases create.
+// artifact (docs/adr/0006).
 //
 // The package prints per-item progress to Options.Out and warnings to
 // Options.Err, and fills the report it is given; the caller prints the report.
@@ -116,7 +115,7 @@ type phase struct {
 
 // phases is the apply sequence in order. Run calls every run step and
 // IntendedManifest every declare step, so a phase added here is both applied
-// and declared, with no second list to keep in step.
+// and declared (docs/adr/0006).
 var phases = []phase{
 	{run: runPreApplyHooks},
 	{run: infallible(applyDirectories), declare: infallible(declareDirectories)},

@@ -46,9 +46,9 @@ func (o RunOptions) out() io.Writer {
 //
 // opts.Protected is the cross-recipe set of paths still declared by the
 // active config (see ProtectedPaths); any such path is kept, never removed,
-// even when prev attributed it to a now-orphaned recipe name. The caller
-// passes it explicitly so `ralph clean --recipe X` can protect against the
-// FULL manifest, not just the single recipe it scoped the diff to.
+// even when prev attributed it to a now-orphaned recipe name (docs/adr/0001).
+// The caller passes it explicitly so `ralph clean --recipe X` can protect
+// against the full manifest, not just the single recipe it scoped the diff to.
 //
 // Returns the artifacts that failed removal, keyed by recipe, so the caller can
 // re-track them (state.MergeRetry) and retry on the next run instead of dropping
@@ -71,10 +71,8 @@ func Run(prev, next *state.RecipeState, opts RunOptions) map[string]state.Recipe
 		behavior := resolveBehavior(recipeName, next, art)
 
 		// pre_uninstall runs before any artifact removal, regardless of
-		// delete_behavior: these hooks clean up external state (registered
-		// MCP servers, t-man agents, git hooks) that ralph doesn't track. Diff
-		// only attaches uninstall hooks when the recipe is gone entirely, so a
-		// recipe that merely lost one artifact won't reach here with hooks.
+		// delete_behavior. Diff attaches uninstall hooks only to a recipe that
+		// is gone entirely (docs/adr/0002).
 		runUninstallHooks(opts.out(), recipeName, art.PreUninstall, "pre_uninstall", opts.DryRun)
 
 		if behavior == config.DeleteBehaviorAbandon {
@@ -204,8 +202,7 @@ func logAbandoned(logger io.Writer, recipeName string, art state.RecipeArtifacts
 
 // runUninstallHooks runs a recipe's persisted pre/post uninstall hook commands
 // during cleanup. Failures are warn-level: a hook that fails must not abort
-// cleanup or flip the apply's exit code. Removing the artifacts is the
-// primary goal, and the external state these hooks touch is best-effort.
+// cleanup or flip the apply's exit code (docs/adr/0002).
 func runUninstallHooks(
 	logger io.Writer,
 	recipeName string,
@@ -249,10 +246,8 @@ func resolveBehavior(
 // number successfully removed. It enforces two rules:
 //
 //   - A path still declared by the active config (`protected`) is kept
-//     untouched and logged. This is the cross-recipe guard: it protects a
-//     still-needed binary or dotfile (notably the running ralph binary, and
-//     any artifact a renamed recipe just re-created) when prev attributed it
-//     to a recipe name that no longer matches.
+//     untouched and logged, whichever recipe name prev attributed it to
+//     (docs/adr/0001).
 //   - A genuine SafeRemove failure is logged, counted via *abandoned, AND
 //     appended to *failed so the caller can re-track it for a retry next run.
 //     An already-gone path returns nil from SafeRemove and counts as removed.

@@ -97,20 +97,20 @@ func loadCleanDiff() (*cleanDiff, error) {
 		return nil, err
 	}
 	// Same freeze as `ralph up`: filtered recipes and the recipes of a
-	// missing recipes directory are carried forward, never cleaned.
+	// missing recipes directory are carried forward, never cleaned
+	// (docs/adr/0003).
 	cleanup.KeepFrozenRecipes(cfg, prev, next, os.Stderr)
 
-	// Compute the cross-recipe protected set from the FULL intended manifest
-	// BEFORE any --recipe filtering. Otherwise `clean --recipe X` would strip
-	// every other recipe from next, leaving the protected set empty, and a
-	// binary still declared by another recipe (e.g. after a rename) would be
-	// deleted. Protection must always reflect the whole manifest.
+	// Compute the cross-recipe protected set from the full intended manifest
+	// before any --recipe filtering strips the other recipes from next
+	// (docs/adr/0001).
 	protected := cleanup.ProtectedPaths(next, unowned)
 	return &cleanDiff{prev: prev, next: next, onDisk: prev, protected: protected}, nil
 }
 
 // loadRecordedState loads the recipe-state manifest the last run recorded.
-// Unlike `ralph up`, clean refuses a state file that does not parse.
+// Unlike `ralph up`, clean refuses a state file that does not parse
+// (docs/adr/0004).
 func loadRecordedState() (*state.RecipeState, error) {
 	prev, err := state.Load()
 	if errors.Is(err, state.ErrCorrupt) {
@@ -155,7 +155,7 @@ func (d *cleanDiff) removeOrphans(phase *report.Phase) {
 
 	// Under --recipe only that recipe was re-evaluated, so save the
 	// on-disk state with just its entry replaced. Without the save its
-	// uninstall hooks would run again on the next cleanup.
+	// uninstall hooks would run again on the next cleanup (docs/adr/0002).
 	toSave := d.next
 	if d.recipe != "" {
 		toSave = scopedState(d.onDisk, d.next, d.recipe)

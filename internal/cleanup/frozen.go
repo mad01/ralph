@@ -11,9 +11,10 @@ import (
 )
 
 // KeepFrozenRecipes carries every recipe cfg freezes from prev into next (see
-// carryForwardFrozenRecipes) and warns on errW once per missing recipes
-// directory whose recorded recipes it kept, so a moved or unmounted dotfiles
-// repo is visible instead of silently loading as zero recipes.
+// carryForwardFrozenRecipes), so none of them is an orphan (docs/adr/0003). It
+// warns on errW once per missing recipes directory whose recorded recipes it
+// kept, so a moved or unmounted dotfiles repo is visible instead of silently
+// loading as zero recipes.
 func KeepFrozenRecipes(cfg *config.Config, prev, next *state.RecipeState, errW io.Writer) {
 	tracked := make(map[string]bool, len(next.Recipes))
 	for name := range next.Recipes {

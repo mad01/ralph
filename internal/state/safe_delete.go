@@ -67,9 +67,10 @@ var (
 const globChars = "*?[]{}"
 
 // SafeRemove deletes the given path if (and only if) every safety rail
-// passes. The caller supplies the artifact kind so SafeRemove can verify
-// the on-disk entry matches what the manifest claimed (e.g. a "symlink"
-// must be a symlink at deletion time; a "directory" must be empty).
+// passes. Every cleanup removal goes through it (docs/adr/0001). The caller
+// supplies the artifact kind so SafeRemove can verify the on-disk entry
+// matches what the manifest claimed (e.g. a "symlink" must be a symlink at
+// deletion time; a "directory" must be empty).
 //
 // On success returns nil. On rejection returns a wrapped sentinel error
 // suitable for errors.Is checks. On a dry-run match, logs and returns nil

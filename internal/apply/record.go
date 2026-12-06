@@ -41,7 +41,8 @@ func cleanupBanner(flag, autoCleanup bool) string {
 }
 
 // recordManifest builds the intended manifest of cfg on host and hands it to
-// cleanup.Record. A manifest that cannot be built is never diffed nor saved.
+// cleanup.Record. A manifest that cannot be built is never diffed nor saved
+// (docs/adr/0003).
 func recordManifest(cfg *config.Config, host string, opts cleanup.Options, rpt *report.Report) {
 	next, unowned, err := IntendedManifest(cfg, host, time.Now())
 	if err != nil {
