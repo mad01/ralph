@@ -1,0 +1,11 @@
+id: srtspec-srt-run-moves
+date: 2026-11-14
+components: [srtspec, speak]
+since: [main only]
+title: the srt-run launcher path moves to the srtspec recipe
+change: |
+  thismoon #500. The `srt-run` shim and the `dotfiles.srt_run` link move from the speak recipe to the srtspec recipe, with a new build, `builds.srtspec_chmod_srt_run`, that keeps the shim executable. Every sandboxed service here orders against that build. `~/code/bin/srt-run`, its command line and the denial log path are unchanged. `builds.speak_chmod_scripts` stays and depends on the new build, so a consuming repo's hook that names it still validates and still runs after the shim is executable.
+run: |
+  `ralph up`. It points `~/code/bin/srt-run` at `recipes/srtspec/srt-run.sh` in the sources cache and renames the old link to `~/code/bin/srt-run.bak.<timestamp>`. That backup points at a file that is gone; delete it. Between the sources pull and the relink the launcher path dangles for a moment, so a sandboxed process that starts right then fails once; running processes are not affected. In the consuming repo, a hook that orders against `builds.speak_chmod_scripts` only for `srt-run` can name `builds.srtspec_chmod_srt_run` instead. Make that edit after this change is on main: ralph validates the config before it pulls the sources cache, so on the first run pull the cache by hand.
+verify: |
+  `readlink ~/code/bin/srt-run` ends in `recipes/srtspec/srt-run.sh`, and `test -x ~/code/bin/srt-run` succeeds.
