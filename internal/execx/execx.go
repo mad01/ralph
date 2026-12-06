@@ -1,18 +1,17 @@
 // Package execx runs external commands so that a timeout or an interrupt
 // stops them, and so that waiting for a command is always bounded.
 //
-// Command starts a command in a new session, which makes it the leader of its
-// own process group: one signal to the group reaches a shell, the make it runs
-// and anything either left in the background. The new session also detaches
-// the command from ralph's controlling terminal, so the terminal's Ctrl-C
-// reaches ralph only (the CLI forwards it with TerminateAll), and a command
-// that opens /dev/tty to prompt fails at once instead of stopping on SIGTTIN
-// until its timeout. Builds, packages, hooks and tool checks use it.
+// Command starts a command in its own session and process group, with no
+// controlling terminal. A timeout stops the whole group, a prompt on /dev/tty
+// fails at once, and the terminal's Ctrl-C reaches ralph only (the CLI
+// forwards it with TerminateAll). Builds, packages, hooks and tool checks use
+// it.
 //
 // TerminalCommand keeps the command in ralph's process group with the
 // terminal, so an ssh passphrase, host-key or credential prompt works. Git
 // uses it. A timeout signals the command's own process only; WaitDelay still
-// bounds Wait when a helper such as ssh keeps the output pipe open.
+// bounds Wait when a helper such as ssh keeps the output pipe open
+// (docs/adr/0007).
 package execx
 
 import (

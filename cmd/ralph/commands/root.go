@@ -127,7 +127,7 @@ func runGroupsAsHelp(cmd *cobra.Command) {
 }
 
 // stopOnSignal makes Ctrl-C, SIGTERM and a terminal hangup stop ralph and
-// every command it started. Commands run in their own session (internal/execx),
+// every command it started. Commands run in their own session (docs/adr/0007),
 // so the terminal's SIGINT reaches ralph alone; the handler terminates their
 // process groups, shows the cursor again, and exits with 128 plus the signal
 // number, as a process the signal killed would.

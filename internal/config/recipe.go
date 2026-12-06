@@ -516,9 +516,9 @@ func processRecipeRef(
 
 	// Host-filtered recipes belong to other hosts: don't apply them here,
 	// but record their name so cleanup freezes (rather than deletes) any
-	// artifacts a previous apply on a matching host recorded. A malformed
-	// off-host recipe must not break apply, so fall back to a ref-derived
-	// name if it failed to load.
+	// artifacts a previous apply on a matching host recorded (docs/adr/0003).
+	// A malformed off-host recipe must not break apply, so fall back to a
+	// ref-derived name if it failed to load.
 	if !ShouldApplyForHost(ref.Hosts, currentHost) {
 		cfg.HostFilteredRecipes = append(
 			cfg.HostFilteredRecipes,
@@ -608,7 +608,7 @@ type activeSource struct {
 // readOnly changes no checkout (see readOnlySourceCheckout). A source that is
 // not cloned then loads no overrides and no recipes, and its recipes dir is
 // recorded in cfg.MissingRecipeDirs, so cleanup keeps what its recipes
-// recorded instead of treating them as removed.
+// recorded instead of treating them as removed (docs/adr/0003).
 func prepareRecipeSources(cfg *Config, readOnly bool) ([]activeSource, error) {
 	if len(cfg.RecipeSources) == 0 {
 		return nil, nil

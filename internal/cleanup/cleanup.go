@@ -5,9 +5,8 @@
 // each recipe's delete_behavior, freezes recipes the config may only be
 // missing for now, and saves the result for the next run.
 //
-// Every removal goes through state.SafeRemove. A path the active config still
-// declares, whether a recipe owns it or it sits straight in config.toml, is
-// never removed (see ProtectedPaths).
+// Every removal goes through state.SafeRemove, and a path the active config
+// still declares is never removed (see ProtectedPaths, docs/adr/0001).
 package cleanup
 
 import (
@@ -49,19 +48,16 @@ func (o Options) errOut() io.Writer {
 }
 
 // Record saves next as the recipe-state manifest after every non-dry-run
-// apply, so the cleanup baseline never goes stale even on runs without
-// cleanup enabled. next is the intended manifest and unowned the paths that
-// items with no owner recipe declare. Removal of orphans is gated by
-// opts.Cleanup; recording ownership is not. A run that does not remove its
-// orphans keeps them in the saved state (see settleOrphans), so a recipe
-// disabled or dropped between two cleanup runs is still cleaned by the next.
-// A recorded state that does not parse is moved aside and replaced by a fresh
-// one (see loadPreviousState) instead of blocking every later run; the report
-// gets a warn step for it with cleanup on or off (see reportStateRepair).
+// apply, with cleanup on or off. next is the intended manifest and unowned the
+// paths that items with no owner recipe declare. Removal of orphans is gated
+// by opts.Cleanup; recording ownership is not. A run that does not remove its
+// orphans keeps them in the saved state (see settleOrphans), and recipes cfg
+// freezes are carried forward untouched (docs/adr/0003). A recorded state that
+// does not parse is moved aside and replaced by a fresh one (see
+// loadPreviousState, docs/adr/0004).
 //
-// Recipes cfg freezes (host or profile filtered, or from a recipes directory
-// discovery found missing) are carried forward untouched. The caller prints
-// the cleanup banner before calling when opts.Cleanup is true.
+// The caller prints the cleanup banner before calling when opts.Cleanup is
+// true.
 func Record(
 	cfg *config.Config,
 	next *state.RecipeState,
@@ -94,9 +90,8 @@ func Record(
 
 // SkipRecord warns that this run records nothing and why, and under cleanup
 // adds the reason as a warn step named step. A caller that cannot build the
-// intended manifest calls it instead of Record: an incomplete manifest must
-// never be diffed (live artifacts would look like orphans) nor saved (it
-// would clobber a good baseline).
+// intended manifest calls it instead of Record: an incomplete manifest is
+// never diffed nor saved (docs/adr/0003).
 func SkipRecord(opts Options, rpt *report.Report, step, what string, err error) {
 	fmt.Fprintln(opts.errOut(), color.YellowString("Warning: %s: %v", what, err))
 	if opts.Cleanup {
@@ -107,8 +102,8 @@ func SkipRecord(opts Options, rpt *report.Report, step, what string, err error) 
 // ProtectedPaths returns every filesystem path the active config still
 // declares: the intended manifest's recipe-owned paths plus the paths of items
 // with no owner recipe. Cleanup never removes a protected path, whichever
-// recipe the previous state attributed it to. Take it before any orphan is
-// carried into next: a carried path is not "still declared".
+// recipe the previous state attributed it to (docs/adr/0001). Take it before
+// any orphan is carried into next: a carried path is not "still declared".
 func ProtectedPaths(next *state.RecipeState, unowned map[string]bool) map[string]bool {
 	protected := next.AllPaths()
 	for p := range unowned {
@@ -119,10 +114,10 @@ func ProtectedPaths(next *state.RecipeState, unowned map[string]bool) map[string
 
 // loadPreviousState loads the manifest the last run recorded. A state file
 // that does not parse is moved aside (a dry run only says it would be) and the
-// run goes on from an empty state: nothing is an orphan, so the run removes
-// nothing and records a fresh manifest. The returned note says what happened,
-// for the cleanup phase; it is printed on errW too. A read error, or a move
-// that fails, is returned instead, so the caller keeps the file as it is.
+// run goes on from an empty state, so it removes nothing (docs/adr/0004). The
+// returned note says what happened, for the cleanup phase; it is printed on
+// errW too. A read error, or a move that fails, is returned instead, so the
+// caller keeps the file as it is.
 func loadPreviousState(dryRun bool, errW io.Writer) (*state.RecipeState, string, error) {
 	prev, err := state.Load()
 	if !errors.Is(err, state.ErrCorrupt) {
@@ -173,9 +168,8 @@ func setAsideCorruptState(loadErr error, dryRun bool) (string, error) {
 // settleOrphans decides what happens to the orphans state.Diff(prev, next)
 // reports. A cleanup run removes them (honoring delete_behavior) and re-tracks
 // failed removals so they retry next run. A run without cleanup, or one whose
-// sync failed (the config on disk may be stale or partial), removes nothing
-// and carries the orphans into next, uninstall hooks included, so the next
-// cleanup still finds them. protected (see ProtectedPaths) must be taken
+// sync failed, removes nothing and carries the orphans into next, uninstall
+// hooks included (docs/adr/0003). protected (see ProtectedPaths) must be taken
 // before this call, since it adds orphans to next. It returns the cleanup
 // phase, or nil when cleanup is off.
 func settleOrphans(

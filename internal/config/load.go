@@ -27,7 +27,7 @@ type LoadOptions struct {
 	// ReadOnly loads without writing anything, for a dry run or a check: a
 	// recipe source that is not cloned stays uncloned and loads no recipes,
 	// and a checkout off its pinned ref is neither fetched nor moved. Each
-	// case prints a warning on stderr.
+	// case prints a warning on stderr (docs/adr/0005).
 	ReadOnly bool
 }
 

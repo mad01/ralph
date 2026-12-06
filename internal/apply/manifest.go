@@ -26,7 +26,7 @@ import (
 //
 // An error means an intended artifact set could not be enumerated (a
 // dirs_mirror source a recipe owns is unreadable). Callers must not diff or
-// save an incomplete manifest: live artifacts would look like orphans.
+// save an incomplete manifest (docs/adr/0003).
 func IntendedManifest(
 	cfg *config.Config,
 	host string,
@@ -69,7 +69,8 @@ func newManifest(cfg *config.Config, host string, now time.Time) *manifest {
 		m.state.SetMetadata(info.Name, now, string(info.DeleteBehavior.OrDelete()))
 		m.state.SetRecipeSource(info.Name, info.RecipeSource)
 		// Persist uninstall hooks so cleanup can run them when this recipe
-		// later becomes an orphan, even if its recipe.toml is gone by then.
+		// later becomes an orphan, even if its recipe.toml is gone by then
+		// (docs/adr/0002).
 		m.state.SetUninstallHooks(info.Name, info.PreUninstall, info.PostUninstall)
 	}
 	return m
