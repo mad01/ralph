@@ -17,11 +17,18 @@ const hintIndent = "  "
 // The notes keep the order given; Added returns them newest first. Hint adds
 // no colour and no markdown of its own, and returns "" for no notes.
 func Hint(source string, notes []Note) string {
+	return List(fmt.Sprintf("%s from %s:", noteCount(len(notes)), source), notes)
+}
+
+// List returns plain text for a terminal that lists notes under title: title
+// on the first line, then each note after a blank line in the form Hint uses.
+// The notes keep the order given. List returns "" for no notes.
+func List(title string, notes []Note) string {
 	if len(notes) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s from %s:\n", noteCount(len(notes)), source)
+	b.WriteString(title + "\n")
 	for _, n := range notes {
 		b.WriteString("\n")
 		writeHintNote(&b, n)

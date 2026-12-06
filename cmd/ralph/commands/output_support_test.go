@@ -23,6 +23,7 @@ var jsonOutputCommands = []string{
 	"ralph clean",
 	"ralph config",
 	"ralph doctor",
+	"ralph notes show",
 	"ralph outdated",
 	"ralph state show",
 	"ralph up",
@@ -222,7 +223,7 @@ func TestOutputJSON_EveryCommandHonoursOrRejects(t *testing.T) {
 // group still prints its help and succeeds.
 func TestOutputJSON_GroupCommandsReject(t *testing.T) {
 	isolateHome(t)
-	for _, args := range [][]string{{}, {"state"}, {"profile"}, {"completion"}} {
+	for _, args := range [][]string{{}, {"state"}, {"profile"}, {"notes"}, {"completion"}} {
 		path := strings.Join(append([]string{"ralph"}, args...), " ")
 		t.Run(path, func(t *testing.T) {
 			res := runRalph(t, append(args, "-o", "json")...)

@@ -75,6 +75,22 @@ func TestHintSeveralNotes(t *testing.T) {
 	}
 }
 
+// TestListUsesTitle checks that List puts its title on the first line and the
+// notes below it in the form Hint gives them.
+func TestListUsesTitle(t *testing.T) {
+	notes := []upgradenotes.Note{note("a", "2026-12-01")}
+	got := upgradenotes.List("1 upgrade note for ralph:", notes)
+
+	hint := upgradenotes.Hint("dotfiles", notes)
+	_, hintBody, _ := strings.Cut(hint, "\n")
+	if want := "1 upgrade note for ralph:\n" + hintBody; got != want {
+		t.Errorf("List() = %q, want %q", got, want)
+	}
+	if got := upgradenotes.List("title", nil); got != "" {
+		t.Errorf("List(no notes) = %q, want empty", got)
+	}
+}
+
 func TestHintHasNoColourOrMarkdown(t *testing.T) {
 	got := upgradenotes.Hint("thismoon", loadTestdata(t))
 	for _, mark := range []string{"\x1b[", "## ", "**"} {
