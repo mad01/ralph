@@ -9,17 +9,9 @@ import (
 	"time"
 )
 
-// mainOnly is the since item for a change no component release carries.
-const mainOnly = "main only"
-
 var (
 	idPattern   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	pullRequest = regexp.MustCompile(`#\d+`)
-	// sinceItem matches "<component> X.Y.Z" and "<component> unreleased".
-	// X, Y and Z carry no leading zero, as in semver.
-	sinceItem = regexp.MustCompile(
-		`^(\S+) (unreleased|(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$`,
-	)
 )
 
 // Problem is one place where a note departs from the form.
@@ -150,18 +142,16 @@ func checkSince(since, components []string) []string {
 
 // checkSinceItem returns the fault of one since item, or "" when it has none.
 func checkSinceItem(item string, components []string) string {
-	if item == mainOnly {
-		return ""
-	}
-	m := sinceItem.FindStringSubmatch(item)
-	if m == nil {
+	entry, ok := parseSince(item)
+	if !ok {
 		return fmt.Sprintf(
 			`since item %q must be "<component> X.Y.Z", "<component> unreleased" or "main only"`,
 			item)
 	}
-	if len(components) > 0 && !slices.Contains(components, m[1]) {
-		return fmt.Sprintf("since item %q names component %q, which is not one of: %s",
-			item, m[1], strings.Join(components, ", "))
+	if entry.state == sinceMainOnly || len(components) == 0 ||
+		slices.Contains(components, entry.component) {
+		return ""
 	}
-	return ""
+	return fmt.Sprintf("since item %q names component %q, which is not one of: %s",
+		item, entry.component, strings.Join(components, ", "))
 }
