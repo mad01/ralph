@@ -88,6 +88,34 @@ func EnsureSourceCheckout(w io.Writer, src RecipeSource, sourcesDir string) (str
 	return target, nil
 }
 
+// SourceMove is a recipe source checkout that moved from one commit to
+// another during a run.
+type SourceMove struct {
+	// Name is the recipe source name.
+	Name string
+	// Dir is the source's cached checkout.
+	Dir string
+	// OldHead and NewHead are the commits before and after the move.
+	OldHead, NewHead string
+}
+
+// RecordSourceMove appends to SourceMoves the move of the recipe source name,
+// whose checkout is dir, from oldHead to the checkout's current HEAD. It
+// records nothing when nothing moved: oldHead is empty, as before a first
+// clone, HEAD cannot be read, or HEAD is still oldHead.
+func (c *Config) RecordSourceMove(name, dir, oldHead string) {
+	if dir == "" || oldHead == "" {
+		return
+	}
+	newHead := gitutil.GetGitHash(dir)
+	if newHead == "" || newHead == oldHead {
+		return
+	}
+	c.SourceMoves = append(c.SourceMoves, SourceMove{
+		Name: name, Dir: dir, OldHead: oldHead, NewHead: newHead,
+	})
+}
+
 // SourceCheckoutState says how a source's cached checkout compares with the
 // one EnsureSourceCheckout leaves behind.
 type SourceCheckoutState int

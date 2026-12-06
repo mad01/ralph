@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path"
 	"strings"
 	"time"
 
@@ -82,6 +83,38 @@ func HasGitChangesInPath(dir string) bool {
 		return false
 	}
 	return len(strings.TrimSpace(out)) > 0
+}
+
+// FileNamesAt returns the names of the entries directly in folder, a path from
+// the repository root, as the tree of commit holds them. A folder commit does
+// not have gives no names and no error.
+func FileNamesAt(dir, commit, folder string) ([]string, error) {
+	if commit == "" || !IsSafeGitRef(commit) {
+		return nil, fmt.Errorf("listing %s: unsafe or empty commit %q", folder, commit)
+	}
+	out, err := runGit(dir, "ls-tree", "-z", "--name-only", commit, folder+"/")
+	if err != nil {
+		return nil, fmt.Errorf("listing %s at %s: %w", folder, commit, err)
+	}
+	var names []string
+	for entry := range strings.SplitSeq(out, "\x00") {
+		if entry != "" {
+			names = append(names, path.Base(entry))
+		}
+	}
+	return names, nil
+}
+
+// CommitDate returns the committer date of commit as YYYY-MM-DD.
+func CommitDate(dir, commit string) (string, error) {
+	if commit == "" || !IsSafeGitRef(commit) {
+		return "", fmt.Errorf("reading commit date: unsafe or empty commit %q", commit)
+	}
+	out, err := runGit(dir, "log", "-1", "--format=%cs", commit)
+	if err != nil {
+		return "", fmt.Errorf("reading the date of commit %s: %w", commit, err)
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // runGit runs a local git query in dir and returns its stdout.

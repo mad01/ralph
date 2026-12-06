@@ -58,7 +58,7 @@ func syncRecipeSources(
 			continue
 		}
 		fmt.Fprintf(w, "  Pulling recipe source '%s'...\n", src.Name)
-		if err := gitutil.Pull(w, dir); err != nil {
+		if err := pullSource(w, cfg, src.Name, dir); err != nil {
 			phase.AddFail(src.Name, "pull failed", err)
 			ok = false
 			continue
@@ -66,6 +66,17 @@ func syncRecipeSources(
 		phase.AddOK(src.Name, "pulled")
 	}
 	return ok
+}
+
+// pullSource pulls the checkout of the recipe source name in dir, and records
+// the move in cfg.SourceMoves when the pull brought new commits.
+func pullSource(w io.Writer, cfg *config.Config, name, dir string) error {
+	oldHead := gitutil.GetGitHash(dir)
+	if err := gitutil.Pull(w, dir); err != nil {
+		return err
+	}
+	cfg.RecordSourceMove(name, dir, oldHead)
+	return nil
 }
 
 // syncFingerprint captures the dotfiles repo HEAD plus every enabled, active

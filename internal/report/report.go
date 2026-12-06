@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/fatih/color"
+
+	"github.com/mad01/ralph/upgradenotes"
 )
 
 // Status represents the outcome of a single step.
@@ -125,6 +127,16 @@ func (p *Phase) Counts() (ok, warn, fail, skip int) {
 type Report struct {
 	Command string
 	Phases  []*Phase
+	// UpgradeNotes holds, per recipe source that moved during the run, the
+	// upgrade notes the move brought. Sources that brought none are left out.
+	UpgradeNotes []SourceNotes
+}
+
+// SourceNotes is the upgrade notes one recipe source brought when it moved
+// to another commit during a run.
+type SourceNotes struct {
+	Source string
+	Notes  []upgradenotes.Note
 }
 
 // AddPhase starts tracking a new phase and returns a handle to it. Phases are
@@ -216,6 +228,40 @@ type JSONReport struct {
 	} `json:"summary"`
 	Phases   []JSONPhase `json:"phases"`
 	ExitCode int         `json:"exit_code"`
+	// UpgradeNotes is left out when no recipe source brought a note.
+	UpgradeNotes []JSONSourceNotes `json:"upgrade_notes,omitempty"`
+}
+
+// JSONSourceNotes is the machine-readable projection of SourceNotes.
+type JSONSourceNotes struct {
+	Source string     `json:"source"`
+	Notes  []JSONNote `json:"notes"`
+}
+
+// JSONNote is one upgrade note in machine-readable output: in the run report
+// and in the document of `ralph notes show -o json`.
+type JSONNote struct {
+	ID         string   `json:"id"`
+	Date       string   `json:"date"`
+	Components []string `json:"components"`
+	Since      []string `json:"since"`
+	Title      string   `json:"title"`
+	Change     string   `json:"change"`
+	Run        string   `json:"run"`
+	Verify     string   `json:"verify"`
+}
+
+// JSONNotes returns the machine-readable projection of notes, in their order.
+// No notes give an empty slice, so the JSON holds [] and not null.
+func JSONNotes(notes []upgradenotes.Note) []JSONNote {
+	out := make([]JSONNote, 0, len(notes))
+	for _, n := range notes {
+		out = append(out, JSONNote{
+			ID: n.ID, Date: n.Date, Components: n.Components, Since: n.Since,
+			Title: n.Title, Change: n.Change, Run: n.Run, Verify: n.Verify,
+		})
+	}
+	return out
 }
 
 // jsonStatus maps a Status to its stable lowercase token.
@@ -249,6 +295,10 @@ func (r *Report) ToJSON(dryRun bool) JSONReport {
 			jp.Steps = append(jp.Steps, js)
 		}
 		jr.Phases = append(jr.Phases, jp)
+	}
+	for _, sn := range r.UpgradeNotes {
+		jr.UpgradeNotes = append(jr.UpgradeNotes,
+			JSONSourceNotes{Source: sn.Source, Notes: JSONNotes(sn.Notes)})
 	}
 	return jr
 }

@@ -34,6 +34,7 @@ These commands support `-o json`:
 | `version` | The build metadata object, see [`ralph version`](#ralph-version). |
 | `state show` | The recipe-state manifest, see [`ralph state show`](#ralph-state-show). `--json` is an alias. |
 | `outdated` | The per-package check results, see [`ralph outdated`](#ralph-outdated). `--json` is an alias. |
+| `notes show` | The listed upgrade notes, see [`ralph notes show`](#ralph-notes-show). |
 
 Every other command rejects `-o json`, the deprecated `sync` included. It exits
 1 before doing any work, prints nothing on stdout, and names the command in a
@@ -113,6 +114,13 @@ Pulls the dotfiles repo and recipe sources, syncs remote packages, and applies a
 14. Post-apply hooks
 15. Cleanup (if `--enable-cleanup` or `auto_cleanup` is set)
 16. Print report summary
+
+A pull or a changed `ref` can move a recipe source to another commit. ralph then shows the upgrade notes the move brought: the note files in the source's `docs/upgrade-notes/` that the old commit did not have. A new file counts whatever date the note carries, since a note can merge days after its date. One case is different. When the old commit had no note files at all, only notes dated on or after that commit's date count. That way a source that gains its notes folder does not show every older note at once. They print on stderr after the summary, and under `-o json` they go into the report's `upgrade_notes` field instead. ralph only shows a note's steps; it never runs them. `apply`, `sync` and `clean` show them too when they move a source, and a dry run moves nothing, so it shows none. `enable`, `disable` and `migrate` can also move a source to a changed pinned `ref` when they load the config, and they show no notes: run `ralph notes show --source <name>` to read what the source ships. If a run fails or is cut off after it moved a source, the next run does not show that source's notes again; `ralph notes show --source <name>` lists them.
+
+Notes never fail a run or change its exit code. Two warnings can appear on stderr instead, also under `-o json`:
+
+- `Warning: recipe source '<name>' moved, but its upgrade notes could not be read: <reason>`: ralph could not list the notes folder or read the old commit, for example in a shallow clone that lacks it. That source shows no notes.
+- `Warning: recipe source '<name>' moved; skipped upgrade note files this ralph cannot read: <file> (<reason>)`: those files did not decode. The source's other notes still show. A key ralph does not know is ignored, so a note written for a newer ralph still shows.
 
 ### Flags
 
@@ -707,6 +715,79 @@ ralph install-skills --force
 
 # Preview without installing
 ralph install-skills --dry-run
+```
+
+## `ralph notes`
+
+Works with upgrade notes. An upgrade note is one YAML file per change that tells a user what to run after an update. The file holds the date, the components the change touches, the first release of each component that carries it (`since`), a title, and the `change`, `run` and `verify` text. The folder can also hold `_header.md` and `_legacy.md`, the hand-written parts of the upgrade page; both are optional.
+
+Every subcommand takes `--dir`, the folder that holds the note files. It defaults to `docs/upgrade-notes`, relative to the working directory.
+
+### `ralph notes check`
+
+Loads every note file and checks it against the note form. Prints each problem on its own line as `<file>: <problem>` and exits 1 when there is one. A file that does not parse is named in the error and exits 1 too. With no problem it prints one line that counts the notes.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--dir` | `docs/upgrade-notes` | Folder that holds the note files. |
+| `--components` | `""` | Component names that can be released, comma-separated. A `since` item that names another component is a problem. Empty accepts any name. |
+
+### `ralph notes show`
+
+Lists upgrade notes, newest first, with the Change, Run and Verify text of each indented under its label, ready to copy.
+
+With `--component` it lists the notes of that component whose release is after `--from` and up to `--to`. A note no release carries yet (`<component> unreleased` or `main only`) counts only when `--to` is not set. Without `--component` it lists every note; `--from` or `--to` without `--component` is an error.
+
+`--source` reads the `docs/upgrade-notes` folder in the checkout of a configured recipe source, in the `sources/` folder of the [state directory](configuration.md#state-directory). It loads the config read-only, so it never clones, fetches or moves the source. An unknown source, a source that is not cloned, or a checkout with no notes folder is an error. `--dir` and `--source` together is an error.
+
+`-o json` prints `{"notes": [...]}`, one object per note with `id`, `date`, `components`, `since`, `title`, `change`, `run` and `verify`.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--dir` | `docs/upgrade-notes` | Folder that holds the note files. |
+| `--source` | `""` | Read the notes of this configured recipe source instead of `--dir`. |
+| `--component` | `""` | List only the notes of this component. |
+| `--from` | `""` | With `--component`, list notes released after this version (`X.Y.Z` or `vX.Y.Z`). |
+| `--to` | `""` | With `--component`, list notes released up to this version. |
+
+### `ralph notes generate`
+
+Builds the upgrade page from the note files, `_header.md` and `_legacy.md`, and writes it to `--out`. When a note departs from the note form it prints the problems, writes nothing and exits 1. A page that is already up to date is left as it is. Honors the global `--dry-run` flag.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--dir` | `docs/upgrade-notes` | Folder that holds the note files and the page parts. |
+| `--out` | `docs/UPGRADING.md` | File to write the page to. |
+| `--check` | `false` | Write nothing. Exit 1 with one line on stderr when the file on disk differs from the page the notes give. |
+
+### `ralph notes fill`
+
+`ralph notes fill <component> <version>` replaces the `since` item `<component> unreleased` with `<component> <version>` in every note file and keeps every other byte as it was. The version is `X.Y.Z`, with or without a leading `v`. It writes back only the files that change and prints each one, then a summary line. It skips a note file that is a symlink, so it never writes outside `--dir`. When it cannot fill a file, the error names that file and the command writes none. Honors the global `--dry-run` flag.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--dir` | `docs/upgrade-notes` | Folder that holds the note files. |
+
+### Examples
+
+```bash
+# Check the notes, allowing only these components in since items
+ralph notes check --components belt,harvest,ralph
+
+# What to run after moving belt from 2.28.0 to 2.29.0
+ralph notes show --component belt --from 2.28.0 --to 2.29.0
+
+# The notes a recipe source ships, as JSON
+ralph notes show --source thismoon -o json | jq -r '.notes[].title'
+
+# At release: write docs/UPGRADING.md, then check that it matches the notes.
+# This is a release step, not a pull request check: pull requests do not
+# regenerate the page.
+ralph notes generate
+ralph notes generate --check
+
+# Mark the notes of a release
+ralph notes fill belt v2.29.0
 ```
 
 ## `ralph version`

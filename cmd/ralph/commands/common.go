@@ -39,14 +39,16 @@ func uiOut() io.Writer {
 }
 
 // finishReport emits the end-of-run result for apply-style commands (up, apply,
-// clean, down). In JSON mode it writes the machine-readable report to stdout;
-// otherwise it prints the human-readable summary line and report.
+// clean, down). In JSON mode it writes the machine-readable report to stdout,
+// upgrade notes included; otherwise it prints the human-readable summary line
+// and report, then the upgrade notes as hints on stderr.
 func finishReport(rpt *report.Report, caveats []apply.Caveat, isDryRun, isVerbose bool) {
 	if outputJSON() {
 		_ = rpt.WriteJSON(os.Stdout, isDryRun)
 		return
 	}
 	printApplyResult(rpt, caveats, isDryRun, isVerbose)
+	printUpgradeHints(os.Stderr, rpt.UpgradeNotes)
 }
 
 // finishDoctor emits the end-of-run result for the doctor command. In JSON mode

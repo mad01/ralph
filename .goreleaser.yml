@@ -70,13 +70,14 @@ changelog:
 
 # GitHub Releases configuration
 # Every release's notes end with a pointer to the upgrade steps at that tag.
-# The text covers both cases, so it needs no per-release edit: a release with
-# no section in docs/UPGRADING.md needs no steps.
+# The text covers both cases, so it needs no per-release edit: the steps are
+# the entries in docs/UPGRADING.md whose Since: line names this version, and a
+# release no entry names needs no steps.
 release:
   footer: |
     ## Upgrading
 
-    Steps to run after updating to this release are under the `{{ .Tag }}` heading in [docs/UPGRADING.md](https://github.com/mad01/ralph/blob/{{ .Tag }}/docs/UPGRADING.md). No such heading means this release needs no upgrade steps.
+    Steps to run after updating to this release are the entries in [docs/UPGRADING.md](https://github.com/mad01/ralph/blob/{{ .Tag }}/docs/UPGRADING.md) whose `Since:` line names `ralph {{ .Version }}`. In a ralph checkout, `ralph notes show --component ralph --from <old version> --to {{ .Version }}` lists them. No such entry means this release needs no upgrade steps.
 
 # release:
   # github:

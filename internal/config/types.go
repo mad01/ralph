@@ -47,6 +47,13 @@ type Config struct {
 	// loading; not read from the TOML file.
 	MissingRecipeDirs []MissingRecipeDir `toml:"-"`
 
+	// SourceMoves lists the recipe source checkouts that moved to another
+	// commit during this run: at load, when a load that is not read-only moves
+	// a source to a changed pin, and in the sync sequence, when a pull brings
+	// new commits. Recorded through RecordSourceMove; not read from the TOML
+	// file.
+	SourceMoves []SourceMove `toml:"-"`
+
 	// LocalOverrides holds the [recipes_config.overrides] table exactly as the
 	// machine-local config.local.toml overlay spelled it. The overlay is merged
 	// into RecipesConfig.Overrides at load time, but recipe sources may carry

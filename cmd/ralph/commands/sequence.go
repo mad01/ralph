@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 
 	"github.com/fatih/color"
 	"github.com/mad01/ralph/internal/apply"
@@ -65,6 +66,7 @@ func runApplyCommand(c applyCommand) error {
 	opts.Out = w
 	opts.Err = os.Stderr
 	res, err := apply.Run(cfg, rpt, opts)
+	collectUpgradeNotes(rpt, cfg.SourceMoves)
 	finishReport(rpt, res.Caveats, dryRun, verbose)
 	if err != nil {
 		return err
@@ -159,6 +161,9 @@ func syncAndReload(
 		w,
 		color.CyanString("Dotfiles repo or recipe source advanced during sync; reloaded config."),
 	)
+	// The reload finds the sources already moved, so keep the moves the first
+	// load and the pull recorded.
+	reloaded.SourceMoves = slices.Concat(cfg.SourceMoves, reloaded.SourceMoves)
 	return reloaded, failed
 }
 
