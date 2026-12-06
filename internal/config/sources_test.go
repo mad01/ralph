@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -522,5 +523,64 @@ func TestValidateRecipeSources(t *testing.T) {
 				t.Fatalf("error %q does not contain %q", err.Error(), tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestRecordSourceMove(t *testing.T) {
+	repo, first, second := makeSourceRepo(t, "app")
+
+	tests := []struct {
+		name    string
+		dir     string
+		oldHead string
+		want    []SourceMove
+	}{
+		{
+			name: "HEAD moved", dir: repo, oldHead: first,
+			want: []SourceMove{{Name: "app", Dir: repo, OldHead: first, NewHead: second}},
+		},
+		{name: "no old head, as before a first clone", dir: repo},
+		{name: "HEAD did not move", dir: repo, oldHead: second},
+		{name: "no checkout", oldHead: first},
+		{name: "not a git checkout", dir: t.TempDir(), oldHead: first},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &Config{}
+
+			cfg.RecordSourceMove("app", tt.dir, tt.oldHead)
+
+			if !slices.Equal(cfg.SourceMoves, tt.want) {
+				t.Errorf("SourceMoves = %+v, want %+v", cfg.SourceMoves, tt.want)
+			}
+		})
+	}
+}
+
+// A normal load records a move when it moves a checkout to a changed pin, and
+// none for the first clone or a checkout already at its pin.
+func TestSourceCheckout_RecordsMoveOnRepin(t *testing.T) {
+	repo, first, second := makeSourceRepo(t, "app")
+	sourcesDir := t.TempDir()
+	cfg := &Config{}
+	load := func(ref string) {
+		t.Helper()
+		src := RecipeSource{Name: "app", URL: repo, Ref: ref}
+		if _, _, err := sourceCheckout(cfg, src, sourcesDir, false); err != nil {
+			t.Fatalf("sourceCheckout(%s): %v", ref, err)
+		}
+	}
+
+	load(first)
+	load(first)
+	if len(cfg.SourceMoves) != 0 {
+		t.Fatalf("clone and a load at the pin recorded %+v, want no move", cfg.SourceMoves)
+	}
+	load(second)
+	want := []SourceMove{
+		{Name: "app", Dir: filepath.Join(sourcesDir, "app"), OldHead: first, NewHead: second},
+	}
+	if !slices.Equal(cfg.SourceMoves, want) {
+		t.Errorf("SourceMoves = %+v, want %+v", cfg.SourceMoves, want)
 	}
 }

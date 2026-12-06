@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/mad01/ralph/internal/config"
+	"github.com/mad01/ralph/internal/report"
 	"github.com/mad01/ralph/upgradenotes"
 	"github.com/spf13/cobra"
 )
@@ -333,28 +334,12 @@ func printNotesText(notes []upgradenotes.Note, scope string) {
 	fmt.Print(upgradenotes.List(noteCount(len(notes))+" "+scope+":", notes))
 }
 
-// noteJSON is one note in the -o json document of notes show.
-type noteJSON struct {
-	ID         string   `json:"id"`
-	Date       string   `json:"date"`
-	Components []string `json:"components"`
-	Since      []string `json:"since"`
-	Title      string   `json:"title"`
-	Change     string   `json:"change"`
-	Run        string   `json:"run"`
-	Verify     string   `json:"verify"`
-}
-
+// printNotesJSON prints the -o json document of notes show. A note has the
+// shape it has in the run report.
 func printNotesJSON(notes []upgradenotes.Note) error {
 	doc := struct {
-		Notes []noteJSON `json:"notes"`
-	}{Notes: make([]noteJSON, 0, len(notes))}
-	for _, n := range notes {
-		doc.Notes = append(doc.Notes, noteJSON{
-			ID: n.ID, Date: n.Date, Components: n.Components, Since: n.Since,
-			Title: n.Title, Change: n.Change, Run: n.Run, Verify: n.Verify,
-		})
-	}
+		Notes []report.JSONNote `json:"notes"`
+	}{Notes: report.JSONNotes(notes)}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encoding upgrade notes: %w", err)

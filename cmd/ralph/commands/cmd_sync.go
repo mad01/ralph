@@ -54,8 +54,10 @@ syncs and applies in one step.`,
 		// sync never applies: it is the sync half of `ralph up`.
 		opts := syncOptions{noPull: syncNoPull, onlyPackage: syncSpecificPackage}
 		runSyncSequence(w, cfg, config.GetCurrentHost(), opts, rpt)
+		collectUpgradeNotes(rpt, cfg.SourceMoves)
 
 		printSyncResult(rpt)
+		printUpgradeHints(os.Stderr, rpt.UpgradeNotes)
 		if unknownPackage(cfg, opts.onlyPackage) {
 			return fmt.Errorf("package '%s' not found in configuration", opts.onlyPackage)
 		}

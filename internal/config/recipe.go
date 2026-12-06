@@ -9,6 +9,8 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/gobwas/glob"
+
+	"github.com/mad01/ralph/internal/gitutil"
 )
 
 // RecipeFileName is the expected name of recipe files.
@@ -634,7 +636,7 @@ func prepareRecipeSources(cfg *Config, readOnly bool) ([]activeSource, error) {
 			continue
 		}
 
-		checkout, present, err := sourceCheckout(src, sourcesDir, readOnly)
+		checkout, present, err := sourceCheckout(cfg, src, sourcesDir, readOnly)
 		if err != nil {
 			return nil, err
 		}
@@ -665,14 +667,25 @@ func prepareRecipeSources(cfg *Config, readOnly bool) ([]activeSource, error) {
 // A normal load clones or moves it as needed (EnsureSourceCheckout); a
 // read-only load changes nothing (readOnlySourceCheckout). Either writes its
 // notes to stderr: config loading has no writer, and a first-run bootstrap
-// clone should not be silent.
-func sourceCheckout(src RecipeSource, sourcesDir string, readOnly bool) (string, bool, error) {
+// clone should not be silent. A normal load that moves the checkout records
+// the move in cfg.SourceMoves.
+func sourceCheckout(
+	cfg *Config,
+	src RecipeSource,
+	sourcesDir string,
+	readOnly bool,
+) (string, bool, error) {
 	if readOnly {
 		checkout, present := readOnlySourceCheckout(os.Stderr, src, sourcesDir)
 		return checkout, present, nil
 	}
+	oldHead := gitutil.GetGitHash(SourceCheckoutPath(sourcesDir, src))
 	checkout, err := EnsureSourceCheckout(os.Stderr, src, sourcesDir)
-	return checkout, err == nil, err
+	if err != nil {
+		return "", false, err
+	}
+	cfg.RecordSourceMove(src.Name, checkout, oldHead)
+	return checkout, true, nil
 }
 
 // processRecipeSources discovers each active source's recipes and merges them

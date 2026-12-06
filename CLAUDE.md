@@ -141,7 +141,7 @@ internal/
 
 ## Upgrade notes
 
-`docs/UPGRADING.md` tells a user what to do after updating ralph. Humans read it; nothing in ralph runs it.
+`docs/UPGRADING.md` tells a user what to do after updating ralph. Humans read it; ralph shows a recipe source's new upgrade notes after the source moves, and never runs their steps.
 
 - A change that needs a user step after an update adds an entry under `Unreleased` in `docs/UPGRADING.md`, in the same pull request. Examples: a state file that moves, a config key that is renamed, a command or flag that is removed, a command to run once.
 - An entry has three lines, in this order: `Change`, `Run`, `Verify`. `Change` says what changed, with the pull request number. `Run` gives commands to paste and says who needs them. `Verify` gives a command and the output that shows it worked, and it also passes for a user who already did the step.
