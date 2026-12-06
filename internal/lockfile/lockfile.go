@@ -1,13 +1,7 @@
-// Package lockfile serializes ralph runs with an advisory flock(2) on .lock in
-// the state directory (paths.StateDir). Both state files (.builds_state, .recipe_state) are
-// written atomically, but two concurrent runs still race the read-modify-write
-// cycle: each reads the same baseline and the last writer silently discards
-// the other's updates. Holding the lock for the whole run (up/apply/sync/clean)
-// closes that window; sync holds it because it pulls the same checkouts up
-// does. A dry run takes it with AcquireExisting, which writes nothing.
-// Contention fails fast rather than blocking: overlapping
-// runs are operator error (a cron/loop invocation crossing an interactive
-// run), not a queue.
+// Package lockfile holds the run lock: an advisory flock(2) on .lock in the
+// state directory (paths.StateDir). up, apply, sync and clean hold it for the
+// whole run, and a second run fails at once with ErrLocked instead of waiting
+// (docs/adr/0008).
 package lockfile
 
 import (

@@ -69,7 +69,6 @@ func undecodedSummary(keys []toml.Key) string {
 // recipe's directory within the dotfiles repository.
 // recipeDir is the directory containing the recipe file, relative to dotfiles_repo_path.
 func ResolveRecipePaths(recipe *Recipe, recipeDir string) {
-	// Resolve dotfile source paths
 	for name, df := range recipe.Dotfiles {
 		if df.Source != "" && !filepath.IsAbs(df.Source) {
 			df.Source = filepath.Join(recipeDir, df.Source)
@@ -77,7 +76,6 @@ func ResolveRecipePaths(recipe *Recipe, recipeDir string) {
 		}
 	}
 
-	// Resolve dirs_mirror source paths
 	for name, dm := range recipe.DirsMirror {
 		if dm.Source != "" && !filepath.IsAbs(dm.Source) {
 			dm.Source = filepath.Join(recipeDir, dm.Source)
@@ -294,19 +292,16 @@ func discoverRecipes(
 		return nil, "", fmt.Errorf("failed to expand dotfiles repo path: %w", err)
 	}
 
-	// Determine recipes directory
 	recipesDir := recipesConfig.Dir
 	if recipesDir == "" {
 		recipesDir = DefaultRecipesDir
 	}
 	searchPath := filepath.Join(expandedRepoPath, recipesDir)
 
-	// Check if recipes directory exists
 	if _, err := os.Stat(searchPath); os.IsNotExist(err) {
 		return nil, searchPath, nil
 	}
 
-	// Compile exclusion patterns
 	var excludeGlobs []*glob.Pattern
 	for _, pattern := range recipesConfig.Exclude {
 		g, err := glob.Compile(pattern, filepath.Separator)
@@ -323,7 +318,6 @@ func discoverRecipes(
 			return err
 		}
 
-		// Skip non-files and non-recipe.toml files
 		if info.IsDir() || info.Name() != RecipeFileName {
 			return nil
 		}
@@ -340,10 +334,9 @@ func discoverRecipes(
 			return err
 		}
 
-		// Check against exclusion patterns
 		for _, g := range excludeGlobs {
 			if g.Match(relToRecipes) {
-				return nil // Skip excluded paths
+				return nil
 			}
 		}
 
@@ -413,7 +406,6 @@ func processRecipes(cfg *Config, currentHost string, readOnly bool) error {
 		return fmt.Errorf("failed to expand dotfiles repo path: %w", err)
 	}
 
-	// Determine recipes directory
 	recipesDir := cfg.RecipesConfig.Dir
 	if recipesDir == "" {
 		recipesDir = DefaultRecipesDir
@@ -430,9 +422,7 @@ func processRecipes(cfg *Config, currentHost string, readOnly bool) error {
 
 	var recipeRefs []RecipeRef
 
-	// Determine which mode to use
 	if cfg.RecipesConfig.AutoDiscover {
-		// Auto-discovery mode
 		discovered, missingDir, err := discoverRecipes(cfg.DotfilesRepoPath, cfg.RecipesConfig)
 		if err != nil {
 			return fmt.Errorf("recipe auto-discovery failed: %w", err)
@@ -445,7 +435,6 @@ func processRecipes(cfg *Config, currentHost string, readOnly bool) error {
 		}
 		recipeRefs = discovered
 	} else if len(cfg.Recipes) > 0 {
-		// Explicit mode - resolve short names to paths
 		for _, ref := range cfg.Recipes {
 			resolvedRef := ref
 			resolvedRef.Path = ResolveRecipeRefPath(ref, recipesDir)
@@ -471,7 +460,6 @@ func processRecipes(cfg *Config, currentHost string, readOnly bool) error {
 	// No local recipes configured is fine — remote recipe sources below may
 	// still contribute recipes.
 
-	// Process each recipe
 	for _, ref := range recipeRefs {
 		// Vars overrides key on the recipe directory name, like enable/hosts.
 		dirName := filepath.Base(filepath.Dir(ref.Path))
@@ -510,7 +498,6 @@ func processRecipeRef(
 		return nil
 	}
 
-	// Load the recipe.
 	recipePath := filepath.Join(loadRoot, ref.Path)
 	recipe, err := LoadRecipe(recipePath)
 
@@ -545,13 +532,11 @@ func processRecipeRef(
 		return nil
 	}
 
-	// Resolve relative paths
 	ResolveRecipePaths(recipe, resolveDir)
 
 	// Apply recipe-level host filter to items that don't have their own
 	applyRecipeHostFilter(recipe, ref.Hosts)
 
-	// Get recipe name for error messages
 	recipeName := namePrefix + resolveRecipeName(recipe, ref)
 
 	if err := validateDeleteBehavior(recipe.Recipe.DeleteBehavior); err != nil {
@@ -564,7 +549,6 @@ func processRecipeRef(
 		return fmt.Errorf("recipe '%s': %w", recipeName, err)
 	}
 
-	// Merge into config
 	if err := MergeRecipeIntoConfig(cfg, recipe, recipeName); err != nil {
 		return err
 	}
@@ -736,10 +720,9 @@ func processRecipeSources(cfg *Config, currentHost string, sources []activeSourc
 // don't have their own host filter specified.
 func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 	if len(recipeHosts) == 0 {
-		return // No recipe-level filter to apply
+		return
 	}
 
-	// Apply to dotfiles
 	for name, df := range recipe.Dotfiles {
 		if len(df.Hosts) == 0 {
 			df.Hosts = recipeHosts
@@ -747,7 +730,6 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to dirs_mirror
 	for name, dm := range recipe.DirsMirror {
 		if len(dm.Hosts) == 0 {
 			dm.Hosts = recipeHosts
@@ -755,7 +737,6 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to directories
 	for name, dir := range recipe.Directories {
 		if len(dir.Hosts) == 0 {
 			dir.Hosts = recipeHosts
@@ -763,7 +744,6 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to repos
 	for name, repo := range recipe.Repos {
 		if len(repo.Hosts) == 0 {
 			repo.Hosts = recipeHosts
@@ -771,14 +751,12 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to tools
 	for i := range recipe.Tools {
 		if len(recipe.Tools[i].Hosts) == 0 {
 			recipe.Tools[i].Hosts = recipeHosts
 		}
 	}
 
-	// Apply to shell aliases
 	for name, alias := range recipe.Shell.Aliases {
 		if len(alias.Hosts) == 0 {
 			alias.Hosts = recipeHosts
@@ -786,7 +764,6 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to shell functions
 	for name, fn := range recipe.Shell.Functions {
 		if len(fn.Hosts) == 0 {
 			fn.Hosts = recipeHosts
@@ -794,7 +771,6 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to builds
 	for name, build := range recipe.Hooks.Builds {
 		if len(build.Hosts) == 0 {
 			build.Hosts = recipeHosts
@@ -802,7 +778,6 @@ func applyRecipeHostFilter(recipe *Recipe, recipeHosts []string) {
 		}
 	}
 
-	// Apply to packages
 	for name, pkg := range recipe.Packages {
 		if len(pkg.Hosts) == 0 {
 			pkg.Hosts = recipeHosts

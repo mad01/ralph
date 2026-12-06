@@ -63,7 +63,6 @@ Example workflow:
 			printDryRunBanner(os.Stdout)
 		}
 
-		// Check for legacy paths in loaded recipes
 		legacyPaths := config.GetAllLegacyPaths(cfg)
 		if len(legacyPaths) == 0 {
 			fmt.Println("\nNo legacy path mappings found in recipes.")
@@ -78,13 +77,11 @@ Example workflow:
 
 		fmt.Printf("Found %d legacy path mapping(s) in recipes.\n", len(legacyPaths))
 
-		// Check migration status
 		plan, err := migrate.CheckMigration(cfg)
 		if err != nil {
 			return fmt.Errorf("checking migration: %w", err)
 		}
 
-		// Print the plan
 		migrate.PrintMigrationPlan(os.Stdout, plan)
 
 		if plan.NeedsUpdate == 0 {
@@ -92,7 +89,6 @@ Example workflow:
 			return nil
 		}
 
-		// Execute migration
 		if err := migrate.ExecuteMigration(os.Stdout, plan, dryRun); err != nil {
 			return fmt.Errorf("executing migration: %w", err)
 		}

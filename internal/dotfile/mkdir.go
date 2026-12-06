@@ -18,7 +18,6 @@ func CreateDirectory(w io.Writer, dir config.Directory, dryRun bool) error {
 		return fmt.Errorf("failed to expand target path '%s': %w", dir.Target, err)
 	}
 
-	// Parse mode, default to 0755
 	mode := os.FileMode(0o755)
 	if dir.Mode != "" {
 		parsed, err := strconv.ParseUint(dir.Mode, 8, 32)
@@ -28,7 +27,6 @@ func CreateDirectory(w io.Writer, dir config.Directory, dryRun bool) error {
 		mode = os.FileMode(parsed)
 	}
 
-	// Check if directory already exists
 	info, err := os.Stat(absoluteTarget)
 	if err == nil {
 		if info.IsDir() {

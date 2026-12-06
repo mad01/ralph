@@ -28,7 +28,6 @@ const (
 	Bash SupportedShell = "bash"
 	Zsh  SupportedShell = "zsh"
 	Fish SupportedShell = "fish"
-	// Add other shells as needed (e.g., Powershell)
 )
 
 // GetRCFilePath returns the typical path for the RC file of a given shell.
@@ -44,7 +43,6 @@ func GetRCFilePath(shell SupportedShell) (string, error) {
 	case Zsh:
 		// Zsh can also use .zprofile for login shells or .zshenv for all invocations.
 		// .zshrc is typically for interactive shells. This is usually what we want.
-		// Check if ZDOTDIR is set, otherwise default to ~/.zshrc
 		if zdotdir := os.Getenv("ZDOTDIR"); zdotdir != "" {
 			return filepath.Join(zdotdir, ".zshrc"), nil
 		}

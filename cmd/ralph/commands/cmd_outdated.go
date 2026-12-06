@@ -57,13 +57,10 @@ var outdatedCmd = &cobra.Command{
 			}
 			fmt.Println(string(data))
 		} else {
-			// Sort: outdated first, then errors, then up to date, then skipped
 			packages.SortResults(results)
 
-			// Print colorized table
 			printOutdatedTable(results)
 
-			// Summary line
 			fmt.Println()
 			outdated, upToDate, skipped, errors := countStatuses(results)
 			var parts []string
@@ -99,10 +96,8 @@ func printOutdatedTable(results []packages.OutdatedResult) {
 		return
 	}
 
-	// Column headers
 	headers := []string{"Package", "Source", "Current", "Latest", "Status"}
 
-	// Calculate column widths
 	widths := make([]int, len(headers))
 	for i, h := range headers {
 		widths[i] = len(h)
@@ -126,28 +121,24 @@ func printOutdatedTable(results []packages.OutdatedResult) {
 		}
 	}
 
-	// Build format string
 	fmtParts := make([]string, len(widths))
 	for i, w := range widths {
 		fmtParts[i] = fmt.Sprintf("%%-%ds", w)
 	}
 	rowFmt := strings.Join(fmtParts, "  ")
 
-	// Print header
 	headerArgs := make([]any, len(headers))
 	for i, h := range headers {
 		headerArgs[i] = h
 	}
 	fmt.Println(color.New(color.Bold).Sprintf(rowFmt, headerArgs...))
 
-	// Separator
 	sepParts := make([]any, len(widths))
 	for i, w := range widths {
 		sepParts[i] = strings.Repeat("-", w)
 	}
 	fmt.Printf(rowFmt+"\n", sepParts...)
 
-	// Data rows
 	for _, r := range rows {
 		rowArgs := make([]any, len(r.cells))
 		for i, cell := range r.cells {
@@ -155,7 +146,6 @@ func printOutdatedTable(results []packages.OutdatedResult) {
 		}
 		line := fmt.Sprintf(rowFmt, rowArgs...)
 
-		// Colorize based on status
 		switch r.result.Status {
 		case packages.StatusOutdated:
 			fmt.Println(color.YellowString(line))

@@ -35,7 +35,6 @@ func ProcessTemplate(
 		return nil, fmt.Errorf("failed to parse template '%s': %w", sourcePath, err)
 	}
 
-	// Prepare data for the template
 	data := make(map[string]any)
 
 	// Add ralph config if available - provides access to global config like DotfilesRepoPath
@@ -55,9 +54,8 @@ func ProcessTemplate(
 	return processedContent.Bytes(), nil
 }
 
-// WriteProcessedTemplateToFile handles processing a template and writing it to a temporary file.
-// This temp file can then be symlinked.
-// Returns the path to the temporary processed file.
+// WriteProcessedTemplateToFile renders a template to a temporary file and
+// returns its path. The caller copies that file to the target.
 // If dryRun is true, it processes the template (to catch errors) but does not write the file,
 // and returns a placeholder path.
 func WriteProcessedTemplateToFile(
@@ -79,7 +77,7 @@ func WriteProcessedTemplateToFile(
 			color.CyanString("[dry run]"),
 			faint(filepath.Base(sourcePath)),
 		)
-		// Return a fake path for dry run symlinking to use
+		// Return a placeholder path for the dry run's copy step to name.
 		return filepath.Join(
 			os.TempDir(),
 			"ralph_dry_run_processed_template",
@@ -87,8 +85,6 @@ func WriteProcessedTemplateToFile(
 		), nil
 	}
 
-	// Create a temporary file to store the processed template
-	// It's good practice to put these in a ralph-specific temp location
 	tempDir := filepath.Join(os.TempDir(), "ralph", "processed_templates")
 	if err := os.MkdirAll(tempDir, 0o700); err != nil {
 		return "", fmt.Errorf("failed to create temp directory for processed templates: %w", err)

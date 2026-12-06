@@ -11,7 +11,6 @@ import (
 	"github.com/mad01/ralph/internal/paths"
 )
 
-// validateDirsMirror validates a map of DirMirror entries.
 // hasParentTraversal reports whether p contains a ".." path segment. Dotfile
 // targets should never need to climb out of their intended location; allowing
 // ".." would turn a crafted config into an arbitrary-write primitive.
@@ -19,9 +18,9 @@ func hasParentTraversal(p string) bool {
 	return slices.Contains(strings.Split(filepath.ToSlash(p), "/"), "..")
 }
 
-// validateTargetPath checks that target is non-empty, expands cleanly, and
-// does not escape its intended location via "..". itemDesc prefixes errors
-// (e.g. "dotfile item 'bashrc'").
+// validateTargetPath checks that target expands cleanly and does not escape
+// its intended location via "..". It does not reject an empty target: each
+// caller checks that first. itemDesc prefixes errors (e.g. "dotfile item 'bashrc'").
 func validateTargetPath(itemDesc, target string) error {
 	if hasParentTraversal(target) {
 		return fmt.Errorf("%s: target path '%s' must not contain '..' segments", itemDesc, target)
@@ -514,7 +513,6 @@ func ValidateConfig(cfg *Config) error {
 		return err
 	}
 
-	// Validate recipe references
 	for i, ref := range cfg.Recipes {
 		if ref.Path == "" && ref.Name == "" {
 			return fmt.Errorf("recipe at index %d: either 'name' or 'path' must be specified", i)
@@ -589,7 +587,6 @@ func checkDependencies(cfg *Config) (unknown []error, err error) {
 	builds := cfg.Hooks.Builds
 	packages := cfg.Packages
 
-	// Collect all valid keys.
 	validKeys := make(map[string]bool)
 	for name := range builds {
 		validKeys["builds."+name] = true
@@ -621,7 +618,6 @@ func checkDependencies(cfg *Config) (unknown []error, err error) {
 	}
 	slices.SortFunc(unknown, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
 
-	// Validate no cycles via topological sort.
 	_, err = TopologicalSort(builds, packages)
 	return unknown, err
 }

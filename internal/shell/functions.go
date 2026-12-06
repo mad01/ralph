@@ -50,7 +50,6 @@ func GenerateShellConfigs(
 	aliasFilePath = filepath.Join(generatedDir, GeneratedAliasesFilename)
 	funcFilePath = filepath.Join(generatedDir, GeneratedFunctionsFilename)
 
-	// Generate Aliases - filter by enable, host, and profile
 	filteredAliases := make(map[string]config.ShellAlias)
 	for name, alias := range cfg.Shell.Aliases {
 		if config.Applies(alias.Enable, alias.Hosts, alias.Profiles, currentHost, cfg.Profiles) {
@@ -63,16 +62,14 @@ func GenerateShellConfigs(
 		aliasContent.WriteString("#!/bin/sh\n")
 		aliasContent.WriteString("# Ralph generated aliases - DO NOT EDIT MANUALLY\n\n")
 
-		// Sort alias names for consistent output
 		aliasNames := make([]string, 0, len(filteredAliases))
 		for name := range filteredAliases {
 			aliasNames = append(aliasNames, name)
 		}
 		sort.Strings(aliasNames)
 
-		for _, name := range aliasNames { // Iterate over sorted names
+		for _, name := range aliasNames {
 			alias := filteredAliases[name]
-			// Basic sanitization for alias name and command could be added here if necessary
 			fmt.Fprintf(
 				&aliasContent,
 				"alias %s='%s'\n",
@@ -90,8 +87,8 @@ func GenerateShellConfigs(
 			fmt.Fprintf(w, "Generated aliases at: %s\n", aliasFilePath)
 		}
 	} else {
-		if !dryRun { // Only attempt removal if not in dry run
-			if _, err := os.Stat(aliasFilePath); err == nil { // Check if file exists before removing
+		if !dryRun {
+			if _, err := os.Stat(aliasFilePath); err == nil {
 				if err := os.Remove(aliasFilePath); err != nil {
 					log.Printf("Warning: could not remove existing empty alias file %s: %v\n", aliasFilePath, err)
 				}
@@ -100,7 +97,6 @@ func GenerateShellConfigs(
 		aliasFilePath = "" // Indicate no file generated
 	}
 
-	// Generate Functions - filter by enable, host, and profile
 	filteredFunctions := make(map[string]config.ShellFunction)
 	for name, function := range cfg.Shell.Functions {
 		if config.Applies(
@@ -121,18 +117,14 @@ func GenerateShellConfigs(
 		) // Or make this dependent on shellType for more complex functions
 		funcContent.WriteString("# Ralph generated functions - DO NOT EDIT MANUALLY\n\n")
 
-		// Sort function names for consistent output
 		funcNames := make([]string, 0, len(filteredFunctions))
 		for name := range filteredFunctions {
 			funcNames = append(funcNames, name)
 		}
 		sort.Strings(funcNames)
 
-		for _, name := range funcNames { // Iterate over sorted names
+		for _, name := range funcNames {
 			function := filteredFunctions[name]
-			// For POSIX shells, function syntax is: func_name() { body }
-			// Fish shell syntax is different: function func_name; body; end;
-			// For now, sticking to POSIX sh compatible.
 			if shellType == Fish {
 				fmt.Fprintf(
 					&funcContent,
@@ -158,8 +150,8 @@ func GenerateShellConfigs(
 			fmt.Fprintf(w, "Generated functions at: %s\n", funcFilePath)
 		}
 	} else {
-		if !dryRun { // Only attempt removal if not in dry run
-			if _, err := os.Stat(funcFilePath); err == nil { // Check if file exists before removing
+		if !dryRun {
+			if _, err := os.Stat(funcFilePath); err == nil {
 				if err := os.Remove(funcFilePath); err != nil {
 					log.Printf("Warning: could not remove existing empty function file %s: %v\n", funcFilePath, err)
 				}
@@ -204,7 +196,6 @@ func GenerateEnvFile(w io.Writer, envVars map[string]string, outputPath string, 
 		return nil
 	}
 
-	// Sort keys alphabetically for consistent output.
 	keys := make([]string, 0, len(envVars))
 	for k := range envVars {
 		keys = append(keys, k)
@@ -227,7 +218,6 @@ func GenerateEnvFile(w io.Writer, envVars map[string]string, outputPath string, 
 		return nil
 	}
 
-	// Ensure parent directory exists.
 	if err := os.MkdirAll(filepath.Dir(outputPath), 0o755); err != nil {
 		return fmt.Errorf("failed to create directory for env file '%s': %w", outputPath, err)
 	}

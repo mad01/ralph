@@ -78,8 +78,8 @@ func runApplyCommand(c applyCommand) error {
 }
 
 // acquireRunLock takes the run lock that keeps up, apply, sync and clean from
-// running side by side. A dry run takes it without creating the lock file, so
-// it writes nothing, yet still fails fast while a real run holds it.
+// running side by side. A dry run takes it without creating the lock file, and
+// still fails while a real run holds it (docs/adr/0008).
 func acquireRunLock(isDryRun bool) (*lockfile.Lock, error) {
 	if isDryRun {
 		return lockfile.AcquireExisting()

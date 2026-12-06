@@ -34,13 +34,11 @@ type HookContext struct {
 	SourcePath string
 	// TargetPath is the target path of the dotfile (only for pre/post link hooks)
 	TargetPath string
-	// DryRun indicates whether this is a dry run
-	DryRun bool
+	DryRun     bool
 }
 
 // Run executes a hook script with the given context
 func Run(w io.Writer, script string, hookContext *HookContext, dryRun bool) error {
-	// Expand the script command with context variables
 	expandedScript := expandVariables(script, hookContext)
 
 	if dryRun {

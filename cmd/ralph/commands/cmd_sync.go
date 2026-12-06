@@ -24,8 +24,7 @@ packages. Does not build or install anything. Use 'ralph up' instead, which
 syncs and applies in one step.`,
 	Deprecated: "use 'ralph up' instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		// sync pulls the same checkouts `ralph up` does, so it holds the same
-		// run lock.
+		// sync holds the same run lock as `ralph up` (docs/adr/0008).
 		runLock, err := acquireRunLock(dryRun)
 		if err != nil {
 			return err

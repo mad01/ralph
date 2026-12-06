@@ -100,7 +100,6 @@ var listCmd = &cobra.Command{
 			}
 		}
 
-		// Managed Packages
 		fmt.Println(color.New(color.FgWhite, color.Bold).Sprint("\nManaged Packages:"))
 		if len(cfg.Packages) == 0 {
 			fmt.Println(color.YellowString("  No packages configured."))
@@ -207,7 +206,6 @@ var listCmd = &cobra.Command{
 			for _, name := range fnNames {
 				fn := cfg.Shell.Functions[name]
 				fmt.Printf("  - %s\n", color.New(color.Bold).Sprint(name))
-				// Could print fn.Body or a summary if desired, for now just the name
 				_ = fn // to satisfy linter if fn is not used
 			}
 		}
@@ -242,14 +240,12 @@ var listRecipesCmd = &cobra.Command{
 			return nil
 		}
 
-		// Sort by name
 		sort.Slice(discovered, func(i, j int) bool {
 			return discovered[i].Name < discovered[j].Name
 		})
 
 		currentHost := config.GetCurrentHost()
 
-		// Collect recipe info for display
 		type recipeInfo struct {
 			name     string
 			enabled  bool
@@ -280,7 +276,6 @@ var listRecipesCmd = &cobra.Command{
 					name = ref.Name // Use directory name for consistency in listing
 				}
 
-				// Check for special delete_behavior
 				if recipe.Recipe.DeleteBehavior == config.DeleteBehaviorAbandon {
 					summary = "(abandon on delete)"
 				} else {
@@ -300,7 +295,6 @@ var listRecipesCmd = &cobra.Command{
 			})
 		}
 
-		// Print header
 		fmt.Println(color.New(color.FgWhite, color.Bold).Sprint("Recipes:"))
 
 		enabledCount := 0
@@ -324,7 +318,6 @@ var listRecipesCmd = &cobra.Command{
 			fmt.Printf("  %s%s%-10s %s%s\n", r.name, padding, status, r.summary, profileNote)
 		}
 
-		// Footer
 		total := len(recipes)
 		fmt.Printf("\n%d recipes (%d enabled, %d disabled)\n", total, enabledCount, disabledCount)
 		return nil

@@ -83,7 +83,6 @@ func CheckOutdated(
 			continue
 		}
 
-		// Skip local packages
 		if source == config.SourceLocal {
 			results = append(results, OutdatedResult{
 				Name:    name,
@@ -179,7 +178,6 @@ func checkGitOutdated(ctx context.Context, name string, pkg config.Package) Outd
 		source = config.SourceRemote
 	}
 
-	// Get local HEAD hash
 	workDir := pkg.WorkingDir
 	if workDir == "" {
 		workDir = pkg.Target
@@ -197,7 +195,6 @@ func checkGitOutdated(ctx context.Context, name string, pkg config.Package) Outd
 		}
 	}
 
-	// Get remote HEAD hash
 	repo := pkg.Repo
 	if repo == "" {
 		return OutdatedResult{
@@ -243,7 +240,6 @@ func checkGitOutdated(ctx context.Context, name string, pkg config.Package) Outd
 		}
 	}
 
-	// Parse the first field (hash) from the output
 	output := strings.TrimSpace(stdout.String())
 	fields := strings.Fields(output)
 	if len(fields) == 0 {
@@ -270,10 +266,8 @@ func FormatOutdatedTable(results []OutdatedResult) string {
 		return "No packages configured."
 	}
 
-	// Column headers
 	headers := []string{"Package", "Source", "Current", "Latest", "Status"}
 
-	// Calculate column widths
 	widths := make([]int, len(headers))
 	for i, h := range headers {
 		widths[i] = len(h)
@@ -289,7 +283,6 @@ func FormatOutdatedTable(results []OutdatedResult) string {
 		}
 	}
 
-	// Build format string
 	fmtParts := make([]string, len(widths))
 	for i, w := range widths {
 		fmtParts[i] = fmt.Sprintf("%%-%ds", w)
@@ -298,7 +291,6 @@ func FormatOutdatedTable(results []OutdatedResult) string {
 
 	var sb strings.Builder
 
-	// Header
 	headerArgs := make([]any, len(headers))
 	for i, h := range headers {
 		headerArgs[i] = h
@@ -306,7 +298,6 @@ func FormatOutdatedTable(results []OutdatedResult) string {
 	fmt.Fprintf(&sb, rowFmt, headerArgs...)
 	sb.WriteString("\n")
 
-	// Separator
 	sepParts := make([]any, len(widths))
 	for i, w := range widths {
 		sepParts[i] = strings.Repeat("-", w)
@@ -314,7 +305,6 @@ func FormatOutdatedTable(results []OutdatedResult) string {
 	fmt.Fprintf(&sb, rowFmt, sepParts...)
 	sb.WriteString("\n")
 
-	// Data rows
 	for _, row := range rows {
 		rowArgs := make([]any, len(row))
 		for i, cell := range row {

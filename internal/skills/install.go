@@ -23,7 +23,7 @@ type InstallOptions struct {
 // InstallResult holds the result of installing a single skill.
 type InstallResult struct {
 	Name    string
-	Action  string // "installed", "updated", "skipped", "error"
+	Action  string // "installed", "skipped" or "error"
 	Message string
 	Err     error
 }
@@ -40,7 +40,6 @@ func ListBundled() ([]string, error) {
 		if !entry.IsDir() {
 			continue
 		}
-		// Verify SKILL.md exists
 		if _, err := fs.Stat(bundledSkills, filepath.Join("bundled", entry.Name(), "SKILL.md")); err == nil {
 			names = append(names, entry.Name())
 		}
@@ -91,7 +90,6 @@ func Install(w io.Writer, opts InstallOptions) []InstallResult {
 func installSkill(w io.Writer, name, targetDir string, opts InstallOptions) InstallResult {
 	skillDir := filepath.Join(targetDir, name)
 
-	// Check if already exists
 	if info, err := os.Lstat(skillDir); err == nil {
 		if info.Mode()&os.ModeSymlink != 0 {
 			// It's a symlink — someone manages this externally
@@ -106,10 +104,8 @@ func installSkill(w io.Writer, name, targetDir string, opts InstallOptions) Inst
 				os.Remove(skillDir)
 			}
 		} else if info.IsDir() {
-			// Directory exists — check if it has our marker
 			if !opts.Force {
 				if hasMarker(skillDir) {
-					// We installed this before, update it
 					if !opts.DryRun {
 						os.RemoveAll(skillDir)
 					}
@@ -137,7 +133,6 @@ func installSkill(w io.Writer, name, targetDir string, opts InstallOptions) Inst
 		}
 	}
 
-	// Write all files for this skill
 	srcDir := filepath.Join("bundled", name)
 	if err := writeEmbeddedDir(bundledSkills, srcDir, skillDir); err != nil {
 		return InstallResult{
@@ -165,7 +160,6 @@ func writeEmbeddedDir(fsys embed.FS, srcDir, destDir string) error {
 			return err
 		}
 
-		// Compute relative path from srcDir
 		rel, err := filepath.Rel(srcDir, path)
 		if err != nil {
 			return err
@@ -187,6 +181,8 @@ func writeEmbeddedDir(fsys embed.FS, srcDir, destDir string) error {
 
 const markerFile = ".ralph-managed"
 
+// hasMarker reports whether ralph wrote dir. Only a marked directory may be
+// replaced on install.
 func hasMarker(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, markerFile))
 	return err == nil

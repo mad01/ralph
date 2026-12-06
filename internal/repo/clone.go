@@ -23,27 +23,21 @@ func CloneOrUpdateRepo(w io.Writer, name string, repo config.Repo, dryRun bool) 
 		return fmt.Errorf("failed to expand target path '%s': %w", repo.Target, err)
 	}
 
-	// Check if target directory exists
 	info, err := os.Stat(absoluteTarget)
 	targetExists := err == nil && info.IsDir()
 
 	if !targetExists {
-		// Clone the repository
 		return cloneRepo(w, repo, absoluteTarget, dryRun)
 	}
 
-	// Target exists - check what action to take
 	if repo.Commit != "" {
-		// Pin to specific commit - fetch and checkout
 		return checkoutCommit(w, repo, absoluteTarget, dryRun)
 	}
 
 	if repo.Update {
-		// Pull latest
 		return pullRepo(w, name, absoluteTarget, dryRun)
 	}
 
-	// No update or commit specified - skip
 	fmt.Fprintf(w, "Repo '%s' already exists at '%s'. Skipping.\n", name, absoluteTarget)
 	return nil
 }
@@ -73,7 +67,6 @@ func cloneRepo(w io.Writer, repo config.Repo, absoluteTarget string, dryRun bool
 		return err
 	}
 
-	// If commit is specified, checkout that commit after cloning
 	if repo.Commit != "" {
 		fmt.Fprintf(w, "Checking out commit: %s\n", repo.Commit)
 		if err := gitutil.Checkout(w, absoluteTarget, repo.Commit); err != nil {

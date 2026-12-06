@@ -26,10 +26,9 @@ type SafeRemoveOptions struct {
 	Self string
 }
 
-// DefaultAllowedPrefixes returns the conservative set of roots ralph will
-// touch when removing an artifact: the user's home, $HOME/.config,
-// $HOME/.local, $HOME/code/bin, and $HOME/.cache. Anything outside this
-// set requires explicit opt-in via SafeRemoveOptions.AllowedPrefixes.
+// DefaultAllowedPrefixes returns the roots ralph will remove an artifact under
+// when SafeRemoveOptions.AllowedPrefixes is empty: the user's home alone.
+// Anything outside it requires explicit opt-in via AllowedPrefixes.
 //
 // Note: $HOME alone is included so legitimate paths like $HOME/.zshrc
 // (touched indirectly via the RALPH MANAGED block — though removal there
@@ -135,9 +134,9 @@ func SafeRemove(path string, kind ArtifactKind, opts SafeRemoveOptions) error {
 	}
 }
 
-// removeSymlink unlinks the path only if it is currently a symlink.
-// Refuses to remove regular files, directories (non-symlink), or paths
-// that have been replaced by something else since apply.
+// removeSymlink unlinks the path only if it is currently a symlink. It
+// refuses regular files and directories. It does not read the link target, so
+// a symlink re-pointed elsewhere since apply is still removed.
 func removeSymlink(path string, kind ArtifactKind, opts SafeRemoveOptions) error {
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {

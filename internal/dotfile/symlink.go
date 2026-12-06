@@ -149,7 +149,6 @@ func CreateSymlink(
 	var backupPath string
 	targetInfo, err := os.Lstat(absoluteTarget)
 	if err == nil {
-		// Short-circuit: if target is already a symlink pointing to the correct source, skip.
 		if targetInfo.Mode()&os.ModeSymlink != 0 {
 			linkTarget, readErr := os.Readlink(absoluteTarget)
 			if readErr == nil && linkTarget == absoluteSource {
@@ -292,7 +291,6 @@ func CreateDirSymlink(
 		return fmt.Errorf("failed to expand target path '%s': %w", dotfileCfg.Target, err)
 	}
 
-	// Ensure the source directory exists
 	if !dryRun || (dryRun && dotfilesRepoPath != "") {
 		info, err := os.Stat(absoluteSource)
 		if os.IsNotExist(err) {
@@ -315,12 +313,9 @@ func CreateDirSymlink(
 
 	// backupPath is where the existing target was moved, if it was.
 	var backupPath string
-	// Check if target already exists (using Lstat to not follow symlinks)
 	targetInfo, err := os.Lstat(absoluteTarget)
 	if err == nil {
-		// Target exists - check what it is
 		if targetInfo.Mode()&os.ModeSymlink != 0 {
-			// It's a symlink - check if it points to our source
 			linkTarget, readErr := os.Readlink(absoluteTarget)
 			if readErr == nil && linkTarget == absoluteSource {
 				fmt.Fprintf(w, "    %s\n", color.GreenString("already linked"))
@@ -330,10 +325,8 @@ func CreateDirSymlink(
 			// It's a symlink but points elsewhere
 			backupPath, err = handleExistingTarget(w, absoluteTarget, action, dryRun)
 		} else if targetInfo.IsDir() {
-			// It's an actual directory
 			backupPath, err = handleExistingDirTarget(w, absoluteTarget, action, dryRun)
 		} else {
-			// It's a file
 			backupPath, err = handleExistingTarget(w, absoluteTarget, action, dryRun)
 		}
 		if err != nil {
