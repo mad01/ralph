@@ -157,3 +157,21 @@ func mapFS(files map[string]string) fstest.MapFS {
 	}
 	return fsys
 }
+
+func TestCheckSkipsNestedCheckout(t *testing.T) {
+	fsys := fstest.MapFS{
+		"docs/adr/0001-a.md": {Data: []byte("# ADR-0001: a\n\n**Status:** Accepted\n")},
+		"main.go":            {Data: []byte("// rule (docs/adr/0001)\n")},
+		// A linked worktree inside the repo: a second copy with a stale pointer.
+		".claude/worktrees/x/.git":               {Data: []byte("gitdir: elsewhere\n")},
+		".claude/worktrees/x/docs/adr/0001-a.md": {Data: []byte("# ADR-0001: a\n\n**Status:** Accepted\n")},
+		".claude/worktrees/x/main.go":            {Data: []byte("// rule (docs/adr/0009)\n")},
+	}
+	problems, err := Check(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Errorf("Check() = %v, want no problems", problems)
+	}
+}
