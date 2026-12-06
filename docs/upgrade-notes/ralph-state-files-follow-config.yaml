@@ -1,0 +1,14 @@
+id: ralph-state-files-follow-config
+date: 2026-11-13
+components: [ralph]
+since: [ralph 0.4.0]
+title: State files follow the config file
+change: |
+  [#69](https://github.com/mad01/ralph/pull/69). ralph keeps its state (`.recipe_state`, `.builds_state`, `generated/`, `pkg/`, `sources/`) in the directory that holds the config file. Before, the state was always in `~/.config/ralph`.
+run: |
+  only when your config file is not `~/.config/ralph/config.toml`, which is the case when you set `RALPH_CONFIG` or `XDG_CONFIG_HOME`. Without this step the first run starts from empty state: builds rerun, and cleanup finds nothing to remove. Do one of these before the first `ralph up`:
+
+  - Keep the old directory: export `RALPH_STATE_DIR=~/.config/ralph` in your shell rc file.
+  - Move the state: move `.recipe_state` and `.builds_state` from `~/.config/ralph` into the directory of your config file. Move `pkg/` and `sources/` too, or ralph clones them again.
+verify: |
+  `ralph config` prints the directory you chose on its `state dir:` line, and prints no warning that starts with `Warning: ralph keeps its state next to the config file`.
