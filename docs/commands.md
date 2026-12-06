@@ -115,7 +115,7 @@ Pulls the dotfiles repo and recipe sources, syncs remote packages, and applies a
 15. Cleanup (if `--enable-cleanup` or `auto_cleanup` is set)
 16. Print report summary
 
-A pull or a changed `ref` can move a recipe source to another commit. ralph then shows the upgrade notes the move brought: the notes in the source's `docs/upgrade-notes/` that are new since the old commit. They print on stderr after the summary, and under `-o json` they go into the report's `upgrade_notes` field instead. ralph only shows a note's steps; it never runs them. `apply`, `sync` and `clean` show them too when they move a source, and a dry run moves nothing, so it shows none.
+A pull or a changed `ref` can move a recipe source to another commit. ralph then shows the upgrade notes the move brought: the notes in the source's `docs/upgrade-notes/` that are new since the old commit. They print on stderr after the summary, and under `-o json` they go into the report's `upgrade_notes` field instead. ralph only shows a note's steps; it never runs them. `apply`, `sync` and `clean` show them too when they move a source, and a dry run moves nothing, so it shows none. `enable`, `disable` and `migrate` can also move a source to a changed pinned `ref` when they load the config, and they show no notes: run `ralph notes show --source <name>` to read what the source ships.
 
 ### Flags
 
@@ -714,7 +714,7 @@ ralph install-skills --dry-run
 
 ## `ralph notes`
 
-Works with upgrade notes. An upgrade note is one YAML file per change that tells a user what to run after an update. The file holds the date, the components the change touches, the first release of each component that carries it (`since`), a title, and the `change`, `run` and `verify` text. The folder also holds `_header.md` and `_legacy.md`, the hand-written parts of the upgrade page.
+Works with upgrade notes. An upgrade note is one YAML file per change that tells a user what to run after an update. The file holds the date, the components the change touches, the first release of each component that carries it (`since`), a title, and the `change`, `run` and `verify` text. The folder can also hold `_header.md` and `_legacy.md`, the hand-written parts of the upgrade page; both are optional.
 
 Every subcommand takes `--dir`, the folder that holds the note files. It defaults to `docs/upgrade-notes`, relative to the working directory.
 

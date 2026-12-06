@@ -43,7 +43,7 @@ verify: |
 
 Write `run` as commands a user can paste, and say who needs the step when it is not everyone. Write `verify` so that it also passes for a user who already did the step.
 
-`ralph notes check` checks the form of every note, and the test suite runs the same check. The pull request does not regenerate this page.
+`ralph notes check` checks the form of every note, and the test suite runs the same check. The pull request does not regenerate this page. The `ralph-upgrade-note` skill (`ralph install-skills`) walks an agent through writing a note.
 
 ## Cutting a release
 
