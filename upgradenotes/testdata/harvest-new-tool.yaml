@@ -1,0 +1,11 @@
+id: harvest-new-tool
+date: 2026-11-15
+components: [harvest]
+since: [harvest unreleased]
+title: a new tool saves session knowledge to the brain inbox
+change: |
+  thismoon #505. `harvest` is a new tool with a skill of the same name. When a Claude Code session ends, it reads what the user and the assistant wrote, asks a model which facts are worth keeping, and writes those to the brain inbox as raw captures. `ralph up` installs the binary, its two launchers, its sandbox settings and the skill. Nothing runs until the consuming repo adds the hook, so a machine that skips the steps below has the tool installed and idle.
+run: |
+  only on a machine that should harvest. With ralph: in the consuming repo, add a `SessionEnd` command hook that runs `~/code/bin/harvest-env session-end` to the Claude settings template. Add a belt `custom_hints.harvest` entry with `event: session-start` and `command: [harvest, hint]`. Add the machine's sandbox layer for the label `harvest`, with the grants `recipes/harvest/CLAUDE.md` lists under "What the consuming repo adds". Then run `ralph up` and start a new session. Without ralph: run `make -C tools/harvest install`, then link `recipes/harvest/harvest-env.sh` to `~/code/bin/harvest-env`, `recipes/harvest/harvest-step.sh` to `~/code/bin/harvest-step`, `recipes/harvest/harvest.srt.json` to `~/.config/srt/harvest.json` and `skills/harvest` to `~/.claude/skills/harvest`, and add the same hook, hint and layer by hand.
+verify: |
+  `harvest doctor` prints `all checks passed`. After the next session ends, `tail -3 ~/.local/state/harvest/harvest.log` shows a `done` or `skip` line with that session's id.

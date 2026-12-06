@@ -115,15 +115,24 @@ pattern.
 | [Workflows](docs/workflows.md) | Daily usage patterns |
 | [Templating](docs/templating.md) | Go template system for dotfiles |
 | [Migration](docs/migration.md) | Symlink migration after reorganization |
-| [Upgrading](docs/UPGRADING.md) | Steps to run after updating ralph, per release |
+| [Upgrading](docs/UPGRADING.md) | Steps to run after updating ralph, with the first release that needs each |
 
 ## Upgrading
 
-After you update ralph, read [docs/UPGRADING.md](docs/UPGRADING.md). It lists
-the steps each release needs, under the release's tag. Read every section
-between your old version and your new one; a release with no section needs no
-steps. `ralph version -o json` prints the `tag` of the build you run. If you
-build from `main`, read the `Unreleased` section after every update.
+After you update ralph, read [docs/UPGRADING.md](docs/UPGRADING.md). Each
+entry ends with a `Since:` line that names the first release that needs it; a
+release no entry names needs no steps. `ralph version -o json` prints the `tag`
+of the build you run, and in a ralph checkout
+`ralph notes show --component ralph --from <old> --to <new>` lists the notes
+between two versions. If you build from `main`, notes added since the last
+release are only in `docs/upgrade-notes/`, and `ralph notes show` lists them.
+
+Recipe sources can ship upgrade notes too. When `ralph up`, `apply`, `sync` or
+`clean` moves a source to a newer commit, ralph prints the notes the source
+gained. It shows the steps and never runs them. `enable`, `disable` and
+`migrate` can also move a pinned source, and they show no notes. If a run fails
+or is cut off after it moved a source, the next run does not show that
+source's notes again; `ralph notes show --source <name>` lists them.
 
 ## Examples
 
@@ -141,10 +150,11 @@ builds a darwin/arm64 binary (ralph targets macOS), embeds the build metadata
 via ldflags, and publishes a tar.gz archive with checksums and a changelog to
 the [Releases](https://github.com/mad01/ralph/releases) page.
 
-Before pushing a tag, rename the `Unreleased` section in
-[docs/UPGRADING.md](docs/UPGRADING.md) to the new tag and add an empty
-`Unreleased` above it. Every release's notes end with a link to that page at
-the tag; a release with no section there needs no upgrade steps.
+Before pushing a tag, run `ralph notes fill ralph X.Y.Z` and
+`ralph notes generate`, and commit the result. That writes the version into the
+new note files and regenerates [docs/UPGRADING.md](docs/UPGRADING.md). Every
+release's notes end with a link to that page at the tag; a release no entry
+names needs no upgrade steps.
 
 `ralph version` prints which build you are running, and `ralph version -o json`
 prints its version, commit, tag, and build time. See

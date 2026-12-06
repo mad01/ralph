@@ -1,0 +1,15 @@
+id: harvest-removed
+date: 2026-11-23
+components: [harvest]
+since: [main only]
+title: the tool and its skill are removed
+change: |
+  thismoon #570. The harvest tool is retired. The tool, its recipe and the harvest skill leave the repo. The example Claude settings template drops the `SessionEnd` hook that ran `harvest-env session-end`, and the example belt config drops the `custom_hints.harvest` example.
+run: |
+  on every machine, since the recipe landed on all of them. In this order:
+
+  1. Only on a machine that turned harvest on: in the consuming repo, delete the `SessionEnd` command hook that runs `~/code/bin/harvest-env session-end` from the Claude settings template. Delete the `custom_hints.harvest` entry from the belt config. Delete the sandbox layer that ships `~/.config/srt/harvest.local.json`, and any `HARVEST_` variable the repo sets. Do this first. Once the binary is gone, the hook fails at every session end, and the hint fails at every session start with a belt warn event.
+  2. With ralph: `ralph up --enable-cleanup`. The first apply after a recipe removal needs the flag. It removes `~/code/bin/harvest`, the launcher links `~/code/bin/harvest-env` and `~/code/bin/harvest-step`, the srt link `~/.config/srt/harvest.json` and the skill links `~/.claude/skills/harvest` and `~/.agents/skills/harvest`. It also applies the edits from step 1. Without ralph: make the step 1 edits in `~/.claude/settings.json` and `~/.config/belt/config.yaml`, then run `rm ~/code/bin/harvest ~/code/bin/harvest-env ~/code/bin/harvest-step ~/.config/srt/harvest.json ~/.config/srt/harvest.local.json ~/.claude/skills/harvest ~/.agents/skills/harvest`.
+  3. Run `rm -f ~/.config/srt/merged/harvest.json` and `rm -rf ~/.local/state/harvest`. srt-run wrote the merged settings at each launch, so no recipe tracks them. The state folder holds only the harvest log and the per-session marks, and nothing reads it now.
+verify: |
+  `ls ~/code/bin/harvest ~/code/bin/harvest-env ~/code/bin/harvest-step ~/.config/srt/harvest.json ~/.config/srt/harvest.local.json ~/.config/srt/merged/harvest.json ~/.claude/skills/harvest ~/.agents/skills/harvest ~/.local/state/harvest` prints `No such file or directory` for every path. `grep -c harvest-env ~/.claude/settings.json` prints `0`. `belt doctor` lists no `harvest` custom hint.

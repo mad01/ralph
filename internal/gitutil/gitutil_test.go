@@ -3,6 +3,8 @@ package gitutil
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mad01/ralph/internal/testutil"
@@ -207,5 +209,65 @@ func TestIsSafeGitRef(t *testing.T) {
 	}
 	if IsSafeGitRef("--upload-pack=evil") || IsSafeGitRef("-x") {
 		t.Error("expected option-like refs to be rejected")
+	}
+}
+
+func TestFileNamesAt(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "repo")
+	bare := testutil.InitGitRepo(t, repo)
+	notes := filepath.Join(repo, "docs", "notes")
+	if err := os.MkdirAll(filepath.Join(notes, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.yaml", "b.md", filepath.Join("sub", "c.yaml")} {
+		if err := os.WriteFile(filepath.Join(notes, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testutil.RunGitCmd(t, repo, "add", ".")
+	testutil.RunGitCmd(t, repo, "commit", "-m", "notes")
+	withNotes := GetGitHash(repo)
+
+	tests := []struct {
+		name    string
+		commit  string
+		want    []string
+		wantErr bool
+	}{
+		{
+			name:   "entries directly in the folder",
+			commit: withNotes,
+			want:   []string{"a.yaml", "b.md", "sub"},
+		},
+		{name: "folder the commit does not have", commit: bare},
+		{name: "unknown commit", commit: strings.Repeat("0", 40), wantErr: true},
+		{name: "option-like commit", commit: "--output=x", wantErr: true},
+		{name: "empty commit", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := FileNamesAt(repo, tt.commit, "docs/notes")
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("FileNamesAt() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("FileNamesAt() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCommitDate(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "repo")
+	// testutil commits with the committer date 2024-01-01.
+	head := testutil.InitGitRepo(t, repo)
+
+	if got, err := CommitDate(repo, head); err != nil || got != "2024-01-01" {
+		t.Errorf("CommitDate() = %q, %v, want 2024-01-01", got, err)
+	}
+	for _, commit := range []string{"", "--all", strings.Repeat("0", 40)} {
+		if _, err := CommitDate(repo, commit); err == nil {
+			t.Errorf("CommitDate(%q) gave no error", commit)
+		}
 	}
 }

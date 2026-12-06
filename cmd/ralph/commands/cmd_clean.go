@@ -43,6 +43,7 @@ kind-specific verification, repos always abandoned.`,
 
 		rpt := &report.Report{Command: "clean"}
 		phase := rpt.AddPhase("Cleanup")
+		collectUpgradeNotes(rpt, diff.sourceMoves)
 
 		if cleanRecipe != "" && !diff.scopeTo(cleanRecipe) {
 			fmt.Fprintf(
@@ -53,6 +54,8 @@ kind-specific verification, repos always abandoned.`,
 			// A JSON reader still gets a report: an empty Cleanup phase.
 			if outputJSON() {
 				finishReport(rpt, nil, dryRun, verbose)
+			} else {
+				printUpgradeHints(os.Stderr, rpt.UpgradeNotes)
 			}
 			return nil
 		}
@@ -79,6 +82,9 @@ type cleanDiff struct {
 	// the full intended manifest before any --recipe scoping.
 	protected map[string]bool
 	recipe    string // the --recipe the diff is scoped to; "" for all
+	// sourceMoves are the recipe sources the config load moved to a changed
+	// pin; their new upgrade notes show at the end of the run.
+	sourceMoves []config.SourceMove
 }
 
 // loadCleanDiff builds the intended manifest from the config and loads the
@@ -105,7 +111,10 @@ func loadCleanDiff() (*cleanDiff, error) {
 	// before any --recipe filtering strips the other recipes from next
 	// (docs/adr/0001).
 	protected := cleanup.ProtectedPaths(next, unowned)
-	return &cleanDiff{prev: prev, next: next, onDisk: prev, protected: protected}, nil
+	return &cleanDiff{
+		prev: prev, next: next, onDisk: prev, protected: protected,
+		sourceMoves: cfg.SourceMoves,
+	}, nil
 }
 
 // loadRecordedState loads the recipe-state manifest the last run recorded.

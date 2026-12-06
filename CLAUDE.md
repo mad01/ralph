@@ -45,6 +45,8 @@ cmd/ralph/
     cmd_state.go             ralph state - inspect the recipe artifact manifest
     cmd_sync.go              ralph sync - sync sequence only (deprecated, use ralph up)
     sources_sync.go          Pull update = true recipe sources; sync fingerprint for the post-pull config reload
+    cmd_notes.go             ralph notes check/show/generate/fill - upgrade note files via the public upgradenotes package
+    upgrade_hints.go         Show the upgrade notes a recipe source gained when it moved (stderr, JSON report upgrade_notes)
     cmd_install_skills.go    ralph install-skills - install ralph's bundled Claude Code skills into ~/.claude/skills/
     cmd_migrate.go           ralph migrate - update broken symlinks (--status for plan preview)
     cmd_outdated.go          ralph outdated - check for newer versions of packages
@@ -134,20 +136,22 @@ internal/
     testutil.go              Test helpers: temp HOME, ralph config dir, git commands
   tool/
     status.go                Tool check status via sh -c
-  upgradenotes/
-    upgradenotes.go          Parse and Check for docs/UPGRADING.md: entries with Change, Run, Verify under release sections
 
+upgradenotes/                Public package for upgrade note files: Load, Check, InRange, Added, Fill, Page, Hint
 ```
 
 ## Upgrade notes
 
-`docs/UPGRADING.md` tells a user what to do after updating ralph. Humans read it; nothing in ralph runs it.
+`docs/UPGRADING.md` tells a user what to do after updating ralph. Humans read it; ralph shows a recipe source's new upgrade notes after the source moves, and never runs their steps.
 
-- A change that needs a user step after an update adds an entry under `Unreleased` in `docs/UPGRADING.md`, in the same pull request. Examples: a state file that moves, a config key that is renamed, a command or flag that is removed, a command to run once.
-- An entry has three lines, in this order: `Change`, `Run`, `Verify`. `Change` says what changed, with the pull request number. `Run` gives commands to paste and says who needs them. `Verify` gives a command and the output that shows it worked, and it also passes for a user who already did the step.
-- A change that needs no user step adds nothing.
-- The bundled `ralph-upgrade-note` skill (`internal/skills/bundled/`) holds the input to collect, the output form and the rules. `go test ./internal/upgradenotes/` reads the real page and fails on a malformed entry, so CI gates the form.
-- At a release, `Unreleased` is renamed to the tag before the tag is pushed. The release notes link to the page through `release.footer` in `.goreleaser.yml`.
+- Each note is one note file, `docs/upgrade-notes/<id>.yaml`, with the fields `id`, `date`, `components`, `since`, `title`, `change`, `run` and `verify`. The public package `upgradenotes/` reads, checks, selects, fills and renders notes, and other modules import it. `ralph notes` (`cmd/ralph/commands/cmd_notes.go`) is its command group.
+- A change that needs a user step after an update adds a note file in the same pull request. Examples: a state file that moves, a config key that is renamed, a command or flag that is removed, a command to run once. A change that needs no user step adds no note.
+- In a note, `change` says what changed, with the pull request number as `#NNN`. `run` gives commands to paste and says who needs them. `verify` gives a command and the output that shows it worked, and it also passes for a user who already did the step. `since` is `ralph unreleased`.
+- A pull request does not edit or regenerate `docs/UPGRADING.md`. Two open pull requests that both regenerate it conflict.
+- The bundled `ralph-upgrade-note` skill (`internal/skills/bundled/`) holds the input to collect, the note form and the rules. `ralph notes check --components ralph` checks the form, and `TestRepoNotesFollowTheForm` (`upgradenotes/repo_notes_test.go`) runs the same check, so CI gates it.
+- At a release, before the tag is pushed: `ralph notes fill ralph X.Y.Z`, then `ralph notes generate`, and commit the result. The release notes link to the page through `release.footer` in `.goreleaser.yml`.
+- `up`, `apply`, `sync` and `clean` show the notes a moved source brought (`cmd/ralph/commands/upgrade_hints.go`). `enable`, `disable` and `migrate` can also move a pinned source and show no notes: a known gap.
+- A note is new when its file name was not in the notes folder at the old head; the file name is the identity because hints run no `Check`. The old head's commit date is a cutoff only when the folder held no note files there, the day a repo gains its notes. Hints load with `upgradenotes.LoadLenient`: an unknown key is ignored, a file that still fails is skipped with one warning per source, and the text printed passes through `upgradenotes.Printable`.
 
 ## Decision records
 
@@ -215,7 +219,8 @@ docs/
   workflows.md           Daily usage patterns (up/disable+cleanup/doctor)
   templating.md          Go template system
   migration.md           Symlink migration after reorganization
-  UPGRADING.md           Steps a user runs after updating ralph, per release
+  UPGRADING.md           Steps a user runs after updating ralph, generated from upgrade-notes/ at release
+  upgrade-notes/         One note file per upgrade step, plus _header.md for the page
   adr/                   Decision records, one file per decision
 
 examples/

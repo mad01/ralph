@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mad01/ralph/upgradenotes"
 )
 
 // sampleReport builds a report exercising every status plus recipe ownership.
@@ -195,5 +198,58 @@ func TestWriteJSONIsValidAndParsesBack(t *testing.T) {
 	}
 	if len(parsed.Phases) != 1 || len(parsed.Phases[0].Steps) != 4 {
 		t.Fatalf("parsed phases/steps mismatch: %+v", parsed.Phases)
+	}
+}
+
+// The upgrade notes a moved recipe source brought ride in upgrade_notes, each
+// note with the eight fields of the note form and nothing else. A report with
+// no notes has no upgrade_notes key.
+func TestWriteJSONUpgradeNotes(t *testing.T) {
+	r := &Report{Command: "up"}
+	var buf bytes.Buffer
+	if err := r.WriteJSON(&buf, false); err != nil {
+		t.Fatalf("WriteJSON error: %v", err)
+	}
+	if strings.Contains(buf.String(), "upgrade_notes") {
+		t.Errorf("a report with no notes has an upgrade_notes key:\n%s", buf.String())
+	}
+
+	r.UpgradeNotes = []SourceNotes{{Source: "moon", Notes: []upgradenotes.Note{{
+		ID: "belt-guard", Date: "2026-11-20", Components: []string{"belt"},
+		Since: []string{"belt unreleased"}, Title: "a guard", Change: "c", Run: "r",
+		Verify: "v", File: "belt-guard.yaml",
+	}}}}
+	buf.Reset()
+	if err := r.WriteJSON(&buf, false); err != nil {
+		t.Fatalf("WriteJSON error: %v", err)
+	}
+	var parsed struct {
+		UpgradeNotes []struct {
+			Source string           `json:"source"`
+			Notes  []map[string]any `json:"notes"`
+		} `json:"upgrade_notes"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &parsed); err != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", err, buf.String())
+	}
+	if len(parsed.UpgradeNotes) != 1 || parsed.UpgradeNotes[0].Source != "moon" ||
+		len(parsed.UpgradeNotes[0].Notes) != 1 {
+		t.Fatalf("upgrade_notes = %+v, want one note from moon", parsed.UpgradeNotes)
+	}
+	note := parsed.UpgradeNotes[0].Notes[0]
+	want := map[string]any{
+		"id": "belt-guard", "date": "2026-11-20", "components": []any{"belt"},
+		"since": []any{"belt unreleased"}, "title": "a guard", "change": "c", "run": "r",
+		"verify": "v",
+	}
+	if !reflect.DeepEqual(note, want) {
+		t.Errorf("note = %v\nwant %v", note, want)
+	}
+}
+
+// JSONNotes gives [] for no notes, so a JSON document holds a list, not null.
+func TestJSONNotesEmptyIsNotNil(t *testing.T) {
+	if got := JSONNotes(nil); got == nil || len(got) != 0 {
+		t.Errorf("JSONNotes(nil) = %#v, want an empty, non-nil slice", got)
 	}
 }
