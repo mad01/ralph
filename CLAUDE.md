@@ -153,8 +153,8 @@ internal/
 
 The reason for a design decision is written once, in `docs/adr/NNNN-slug.md`. Code, docs and this file point at a record as `docs/adr/NNNN`: the number, no slug. A record in another repo is its repo name and then `ADR-NNNN`.
 
-- Before you change code, read the record behind any `docs/adr/NNNN` pointer near it, and check `docs/adr/` for records whose Scope names the package.
-- A change that goes against a record stops for a question. A change that alters a decision amends its record in the same pull request.
+- Before you change code, open the record behind any `docs/adr/NNNN` pointer near it, and check `docs/adr/` for records whose Scope names the package.
+- A change that goes against a record stops for a question. A change that extends or refines a decision amends its record in the same pull request.
 - Most changes need no record and no pointer. A reason that two places would repeat, or a decision that is hard to reverse, surprising and a real trade-off, gets a record. A short reason for one spot stays a comment.
 - `go test ./internal/adrcheck/` fails on a pointer with no record, on an accepted record that nothing outside `docs/adr/` points at, and on two records with one number. It runs with `make test`.
 
