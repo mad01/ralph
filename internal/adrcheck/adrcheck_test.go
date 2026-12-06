@@ -163,9 +163,11 @@ func TestCheckSkipsNestedCheckout(t *testing.T) {
 		"docs/adr/0001-a.md": {Data: []byte("# ADR-0001: a\n\n**Status:** Accepted\n")},
 		"main.go":            {Data: []byte("// rule (docs/adr/0001)\n")},
 		// A linked worktree inside the repo: a second copy with a stale pointer.
-		".claude/worktrees/x/.git":               {Data: []byte("gitdir: elsewhere\n")},
-		".claude/worktrees/x/docs/adr/0001-a.md": {Data: []byte("# ADR-0001: a\n\n**Status:** Accepted\n")},
-		".claude/worktrees/x/main.go":            {Data: []byte("// rule (docs/adr/0009)\n")},
+		".claude/worktrees/x/.git": {Data: []byte("gitdir: elsewhere\n")},
+		".claude/worktrees/x/docs/adr/0001-a.md": {
+			Data: []byte("# ADR-0001: a\n\n**Status:** Accepted\n"),
+		},
+		".claude/worktrees/x/main.go": {Data: []byte("// rule (docs/adr/0009)\n")},
 	}
 	problems, err := Check(fsys)
 	if err != nil {
