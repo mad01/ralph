@@ -58,9 +58,8 @@ func init() {
 	applyCmd.Flags().
 		BoolVar(&enableCleanup, "enable-cleanup", false, "Remove orphaned artifacts owned by recipes that disappeared or are disabled (honors per-recipe delete_behavior)")
 
-	// Note: --overwrite and --skip are mutually exclusive in behavior.
-	// Cobra doesn't enforce this directly, would need custom validation or be handled by logic choosing one if both true.
-	// Current logic: if overwrite is true, it takes precedence over skip.
+	// --overwrite and --skip may both be set. Overwrite then wins: see
+	// apply.Options.symlinkAction.
 }
 
 // printApplyResult prints the final summary line, caveats, and report. A
