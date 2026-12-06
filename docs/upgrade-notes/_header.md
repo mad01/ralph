@@ -28,10 +28,10 @@ A pull request that changes what a user must do after an update adds one note fi
 The file is named `<id>.yaml` and has the fields `id`, `date`, `components`, `since`, `title`, `change`, `run` and `verify`:
 
 ```yaml
-id: state-files-follow-config  # the file name without .yaml
-date: 2026-11-13               # the day the change landed
+id: ralph-state-files-follow-config  # the file name without .yaml
+date: 2026-11-13                     # the day the change landed
 components: [ralph]
-since: [ralph unreleased]      # the release step fills in the version
+since: [ralph unreleased]            # the release step fills in the version
 title: State files follow the config file
 change: |
   [#69](https://github.com/mad01/ralph/pull/69). ralph keeps its state next to the config file.

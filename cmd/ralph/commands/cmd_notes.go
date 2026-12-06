@@ -140,8 +140,8 @@ func runNotesGenerate(_ *cobra.Command, _ []string) error {
 	from := noteCount(count) + " in " + notesDir
 	switch {
 	case notesCheckPage && !upToDate:
-		return fmt.Errorf("%s differs from the page the %s give; run ralph notes generate",
-			notesOut, from)
+		return fmt.Errorf("%s differs from the page that the %s %s; the page is rebuilt at release",
+			notesOut, from, giveVerb(count))
 	case upToDate:
 		fmt.Printf("%s is up to date with the %s.\n", notesOut, from)
 		return nil
@@ -229,6 +229,14 @@ func noteCount(n int) string {
 	return countOf(n, "upgrade note", "upgrade notes")
 }
 
+// giveVerb returns the form of "give" that agrees with n notes.
+func giveVerb(n int) string {
+	if n == 1 {
+		return "gives"
+	}
+	return "give"
+}
+
 // checkShowFlags rejects the flag sets show cannot honour.
 func checkShowFlags(cmd *cobra.Command) error {
 	if notesSource != "" && cmd.Flags().Changed("dir") {
@@ -301,12 +309,10 @@ func pickNotes(notes []upgradenotes.Note) ([]upgradenotes.Note, error) {
 		r := upgradenotes.Range{Component: notesComponent, From: notesFrom, To: notesTo}
 		return upgradenotes.InRange(notes, r)
 	}
-	// Load returns the notes by file name, and a stable sort keeps that order
+	// Load returns the notes by file name, and the sort keeps that order
 	// within a date, as InRange does.
 	all := slices.Clone(notes)
-	slices.SortStableFunc(all, func(a, b upgradenotes.Note) int {
-		return strings.Compare(b.Date, a.Date)
-	})
+	upgradenotes.SortNewestFirst(all)
 	return all, nil
 }
 
@@ -374,8 +380,9 @@ type filledNote struct {
 	data []byte
 }
 
-// noteFiles returns the path of each note file at the top level of dir: the
-// files Load reads.
+// noteFiles returns the path of each note file at the top level of dir that
+// is a regular file. It leaves out a symlink, so fill never writes through
+// one to a file outside dir.
 func noteFiles(dir string) ([]string, error) {
 	if _, err := notesFolder(dir); err != nil {
 		return nil, err
@@ -386,7 +393,7 @@ func noteFiles(dir string) ([]string, error) {
 	}
 	var paths []string
 	for _, e := range entries {
-		if !e.IsDir() && filepath.Ext(e.Name()) == ".yaml" {
+		if e.Type().IsRegular() && upgradenotes.IsNoteFile(e.Name()) {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}

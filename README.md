@@ -130,7 +130,9 @@ release are only in `docs/upgrade-notes/`, and `ralph notes show` lists them.
 Recipe sources can ship upgrade notes too. When `ralph up`, `apply`, `sync` or
 `clean` moves a source to a newer commit, ralph prints the notes the source
 gained. It shows the steps and never runs them. `enable`, `disable` and
-`migrate` can also move a pinned source, and they show no notes.
+`migrate` can also move a pinned source, and they show no notes. If a run fails
+or is cut off after it moved a source, the next run does not show that
+source's notes again; `ralph notes show --source <name>` lists them.
 
 ## Examples
 

@@ -91,6 +91,55 @@ func TestListUsesTitle(t *testing.T) {
 	}
 }
 
+// clipboardSet is an OSC 52 sequence: a terminal that honours it sets the
+// clipboard to "evil".
+const clipboardSet = "\x1b]52;c;ZXZpbA==\x07"
+
+// TestHintReplacesControlCharacters checks that no control character but
+// newline and tab from a note reaches the terminal, in any field or the
+// title.
+func TestHintReplacesControlCharacters(t *testing.T) {
+	n := note("a", "2026-12-01")
+	n.Run = "ralph up" + clipboardSet + "\n"
+	n.Title = "title\u009b2J"
+	n.Change = "#1.\tTab\r\x7f kept as text.\n"
+	n.Components = []string{"ral\x00ph"}
+
+	for name, got := range map[string]string{
+		"Hint": upgradenotes.Hint("moon\x1b[31m", []upgradenotes.Note{n}),
+		"List": upgradenotes.List("notes\x07:", []upgradenotes.Note{n}),
+	} {
+		for _, r := range got {
+			if r != '\n' && r != '\t' && (r < 0x20 || (r >= 0x7f && r <= 0x9f)) {
+				t.Errorf("%s holds control character %U:\n%q", name, r, got)
+			}
+		}
+		if !strings.Contains(got, "ralph up?]52;c;ZXZpbA==?") {
+			t.Errorf("%s lacks the run with ? for each control character:\n%q", name, got)
+		}
+		if !strings.Contains(got, "#1.\tTab?? kept as text.") {
+			t.Errorf("%s lost the tab or kept a control character:\n%q", name, got)
+		}
+	}
+}
+
+func TestPrintable(t *testing.T) {
+	tests := map[string]string{
+		"plain text":      "plain text",
+		"a\nb\tc":         "a\nb\tc",
+		clipboardSet:      "?]52;c;ZXZpbA==?",
+		"\x00\x1f\x7f":    "???",
+		"c1 \u0085\u009f": "c1 ??",
+		"\xff":            "\uFFFD",
+		"\u00e5 kept":     "\u00e5 kept",
+	}
+	for in, want := range tests {
+		if got := upgradenotes.Printable(in); got != want {
+			t.Errorf("Printable(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestHintHasNoColourOrMarkdown(t *testing.T) {
 	got := upgradenotes.Hint("thismoon", loadTestdata(t))
 	for _, mark := range []string{"\x1b[", "## ", "**"} {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mad01/ralph/internal/config"
+	"github.com/mad01/ralph/internal/report"
 	"github.com/mad01/ralph/internal/testutil"
 	"github.com/mad01/ralph/upgradenotes"
 )
@@ -187,6 +188,22 @@ func TestUp_ShowsNotesAPullBrings(t *testing.T) {
 	}
 }
 
+// A note can merge days after the date it carries. When the old head already
+// had note files, the note shows because its file is new, whatever its date.
+func TestUp_ShowsANoteMergedAfterItsDate(t *testing.T) {
+	repo := newHintHome(t)
+	src := newNoteSource(t)
+	src.addNotes("ralph-state-files-follow-config")
+	src.commit("2026-11-20")
+	writeSourceConfig(t, repo, src.dir, "main")
+	runOK(t, "up")
+	// srtspec-srt-run-moves is dated 2026-11-14, before the old head.
+	src.addNotes("srtspec-srt-run-moves")
+	src.commit("2026-11-25")
+
+	checkHint(t, runOK(t, "up"), wantHint(t, "srtspec-srt-run-moves"))
+}
+
 // When the notes folder arrives in one commit, the notes dated before the old
 // head's commit date stay hidden.
 func TestUp_HidesNotesOlderThanTheOldHead(t *testing.T) {
@@ -273,42 +290,78 @@ func TestUp_DryRunShowsNoNotes(t *testing.T) {
 	checkHint(t, runOK(t, "up"), wantHint(t, "harvest-removed"))
 }
 
-// Notes that do not parse give one warning line that names the source, no
-// hint, and an exit code of zero.
+// skipWarning is in the warning line for note files ralph skipped.
+const skipWarning = "skipped upgrade note files this ralph cannot read"
+
+// warningLines returns the stderr lines that hold marker.
+func warningLines(res runResult, marker string) []string {
+	var lines []string
+	for line := range strings.SplitSeq(res.stderr, "\n") {
+		if strings.Contains(line, marker) {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// Note files that do not decode give one warning line that names the source
+// and each skipped file, the good note still shows, and the exit code is
+// zero.
 func TestUp_BrokenNotesWarnOnceAndExitZero(t *testing.T) {
 	repo := newHintHome(t)
 	src := newNoteSource(t)
 	src.commit("2026-11-14")
 	writeSourceConfig(t, repo, src.dir, "main")
 	runOK(t, "up")
-	for _, id := range []string{"harvest-removed", "brain-ask-removed"} {
-		src.addNotes(id)
-		// A key the note form does not know stops the file from parsing.
-		writeRepoFile(t, src.notePath(id), readTestFile(t, src.notePath(id))+"extra: 1\n")
+	src.addNotes("harvest-removed", "belt-main-checkout-guard", "brain-ask-removed")
+	for _, id := range []string{"harvest-removed", "belt-main-checkout-guard"} {
+		// A second id key fails even the lenient decode.
+		writeRepoFile(t, src.notePath(id), readTestFile(t, src.notePath(id))+"id: again\n")
 	}
 	src.commit("2026-11-25")
 
 	res := runOK(t, "up")
 
-	var warnings []string
-	for line := range strings.SplitSeq(res.stderr, "\n") {
-		if strings.Contains(line, "upgrade notes could not be read") {
-			warnings = append(warnings, line)
+	warnings := warningLines(res, skipWarning)
+	if len(warnings) != 1 {
+		t.Fatalf("warning lines = %q, want one\nstderr: %s", warnings, res.stderr)
+	}
+	for _, want := range []string{
+		"recipe source 'moon'", "harvest-removed.yaml", "belt-main-checkout-guard.yaml",
+	} {
+		if !strings.Contains(warnings[0], want) {
+			t.Errorf("warning %q does not name %s", warnings[0], want)
 		}
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "recipe source 'moon'") {
-		t.Errorf("warning lines = %q, want one that names moon\nstderr: %s", warnings, res.stderr)
+	checkHint(t, res, wantHint(t, "brain-ask-removed"))
+}
+
+// A note with a key from a newer note form still shows, with no warning.
+func TestUp_ShowsANoteWithANewerField(t *testing.T) {
+	repo := newHintHome(t)
+	src := newNoteSource(t)
+	src.commit("2026-11-14")
+	writeSourceConfig(t, repo, src.dir, "main")
+	runOK(t, "up")
+	src.addNotes("brain-ask-removed")
+	path := src.notePath("brain-ask-removed")
+	writeRepoFile(t, path, readTestFile(t, path)+"hosts: [a]\n")
+	src.commit("2026-11-25")
+
+	res := runOK(t, "up")
+
+	if warnings := warningLines(res, "Warning:"); len(warnings) > 0 {
+		t.Errorf("a note with a newer field gave warnings %q", warnings)
 	}
-	if hasHint(res) {
-		t.Errorf("a source with broken notes showed a hint:\n%s", res.stderr)
-	}
+	checkHint(t, res, wantHint(t, "brain-ask-removed"))
 }
 
 func TestMovedSourceNotes(t *testing.T) {
 	src := newNoteSource(t)
 	bare := src.commit("2026-11-14")
 	src.addNotes("ralph-state-files-follow-config", "srtspec-srt-run-moves")
-	withTwo := src.commit("2026-11-15")
+	// Committed after harvest-new-tool's date (2026-11-15), which merges later.
+	withTwo := src.commit("2026-11-22")
 	src.addNotes("harvest-new-tool", "harvest-removed")
 	head := src.commit("2026-11-23")
 
@@ -324,7 +377,7 @@ func TestMovedSourceNotes(t *testing.T) {
 			want:    []string{"harvest-removed", "harvest-new-tool", "srtspec-srt-run-moves"},
 		},
 		{
-			name:    "notes the old head had stay out",
+			name:    "notes the old head had stay out; a new file counts whatever its date",
 			oldHead: withTwo,
 			want:    []string{"harvest-removed", "harvest-new-tool"},
 		},
@@ -340,20 +393,28 @@ func TestMovedSourceNotes(t *testing.T) {
 				NewHead: head,
 			}
 
-			notes, err := movedSourceNotes(move)
+			notes, skipped, err := movedSourceNotes(move)
 
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("movedSourceNotes() error = %v, wantErr %v", err, tt.wantErr)
 			}
-			var ids []string
-			for _, n := range notes {
-				ids = append(ids, n.ID)
+			if len(skipped) > 0 {
+				t.Errorf("skipped = %v, want none", skipped)
 			}
-			if !slices.Equal(ids, tt.want) {
-				t.Errorf("ids = %v, want %v", ids, tt.want)
+			if got := noteIDs(notes); !slices.Equal(got, tt.want) {
+				t.Errorf("ids = %v, want %v", got, tt.want)
 			}
 		})
 	}
+}
+
+// noteIDs returns the id of each note, in order.
+func noteIDs(notes []upgradenotes.Note) []string {
+	var ids []string
+	for _, n := range notes {
+		ids = append(ids, n.ID)
+	}
+	return ids
 }
 
 func TestMovedSourceNotes_NoFolderGivesNone(t *testing.T) {
@@ -362,11 +423,77 @@ func TestMovedSourceNotes_NoFolderGivesNone(t *testing.T) {
 	writeRepoFile(t, filepath.Join(src.dir, "README.md"), "moon")
 	head := src.commit("2026-11-15")
 
-	notes, err := movedSourceNotes(
+	notes, skipped, err := movedSourceNotes(
 		config.SourceMove{Name: "moon", Dir: src.dir, OldHead: first, NewHead: head},
 	)
-	if err != nil || notes != nil {
-		t.Errorf("movedSourceNotes() = %v, %v, want no notes and no error", notes, err)
+	if err != nil || notes != nil || skipped != nil {
+		t.Errorf("movedSourceNotes() = %v, %v, %v, want no notes, no skipped and no error",
+			notes, skipped, err)
+	}
+}
+
+// A note whose id differs from its file name matches its file, so it does not
+// show again after every move.
+func TestMovedSourceNotes_FileNameIsTheIdentity(t *testing.T) {
+	src := newNoteSource(t)
+	// The note keeps id harvest-removed in a file with another name.
+	other := filepath.Join(src.dir, upgradenotes.DefaultDir, "other-name.yaml")
+	writeRepoFile(t, other, readTestFile(t, filepath.Join(notesTestdata, "harvest-removed.yaml")))
+	old := src.commit("2026-11-20")
+	src.addNotes("brain-ask-removed")
+	head := src.commit("2026-11-25")
+
+	notes, _, err := movedSourceNotes(
+		config.SourceMove{Name: "moon", Dir: src.dir, OldHead: old, NewHead: head},
+	)
+	if err != nil {
+		t.Fatalf("movedSourceNotes() error = %v", err)
+	}
+	if got, want := noteIDs(notes), []string{"brain-ask-removed"}; !slices.Equal(got, want) {
+		t.Errorf("ids = %v, want %v", got, want)
+	}
+}
+
+// A shallow clone keeps the old head's objects after a fetch with --depth 1,
+// though its history is cut. The notes it brought are then read as usual. A
+// shallow clone that never had the old head gives an error, which
+// collectUpgradeNotes turns into a warning, never a failed run.
+func TestMovedSourceNotes_ShallowClone(t *testing.T) {
+	src := newNoteSource(t)
+	src.addNotes("ralph-state-files-follow-config")
+	old := src.commit("2026-11-14")
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	src.git("", "clone", "-q", "--depth", "1", "file://"+src.dir, shallow)
+	src.addNotes("harvest-removed")
+	head := src.commit("2026-11-23")
+	testutil.RunGitCmd(t, shallow, "fetch", "-q", "--depth", "1", "origin", "main")
+	testutil.RunGitCmd(t, shallow, "reset", "-q", "--hard", "FETCH_HEAD")
+
+	notes, _, err := movedSourceNotes(
+		config.SourceMove{Name: "moon", Dir: shallow, OldHead: old, NewHead: head},
+	)
+	if err != nil {
+		t.Fatalf("movedSourceNotes() error = %v", err)
+	}
+	if got, want := noteIDs(notes), []string{"harvest-removed"}; !slices.Equal(got, want) {
+		t.Errorf("ids = %v, want %v", got, want)
+	}
+
+	fresh := filepath.Join(t.TempDir(), "fresh")
+	src.git("", "clone", "-q", "--depth", "1", "file://"+src.dir, fresh)
+	rpt := &report.Report{}
+	stderr := captureFile(t, &os.Stderr, func() {
+		collectUpgradeNotes(rpt, []config.SourceMove{
+			{Name: "moon", Dir: fresh, OldHead: old, NewHead: head},
+		})
+	})
+	warnings := strings.Count(
+		stderr,
+		"recipe source 'moon' moved, but its upgrade notes could not be read",
+	)
+	if warnings != 1 || len(rpt.UpgradeNotes) != 0 {
+		t.Errorf("with no old head: %d warnings and notes %v, want one warning and no notes\n%s",
+			warnings, rpt.UpgradeNotes, stderr)
 	}
 }
 

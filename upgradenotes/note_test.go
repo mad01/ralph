@@ -2,6 +2,7 @@ package upgradenotes_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"reflect"
 	"slices"
@@ -81,6 +82,63 @@ func TestLoadJoinsOneErrorPerFailedFile(t *testing.T) {
 	}
 }
 
+// TestLoadLenientKeepsTheGoodNotes checks that a key from a newer note form
+// is ignored, that a file that still fails is skipped with a problem that
+// names it, and that the other notes load.
+func TestLoadLenientKeepsTheGoodNotes(t *testing.T) {
+	fsys := fstest.MapFS{
+		"good.yaml":  {Data: []byte(validNote("good"))},
+		"newer.yaml": {Data: []byte(validNote("newer") + "hosts: [a]\n")},
+		"bad.yaml": {Data: []byte(strings.Replace(
+			validNote("bad"), "title: main-checkout guard", "title: [a, b]", 1))},
+		"empty.yaml": {Data: []byte("")},
+		"README.md":  {Data: []byte("# notes\n")},
+	}
+	notes, skipped, err := upgradenotes.LoadLenient(fsys)
+	if err != nil {
+		t.Fatalf("LoadLenient: %v", err)
+	}
+	if want := []string{"good.yaml", "newer.yaml"}; !slices.Equal(files(notes), want) {
+		t.Errorf("LoadLenient notes = %v, want %v", files(notes), want)
+	}
+	var skippedFiles []string
+	for _, p := range skipped {
+		skippedFiles = append(skippedFiles, p.File)
+		if p.Message == "" || strings.Contains(p.Message, p.File) {
+			t.Errorf("problem %q: want a reason that does not repeat the file name", p)
+		}
+	}
+	if want := []string{"bad.yaml", "empty.yaml"}; !slices.Equal(skippedFiles, want) {
+		t.Errorf("LoadLenient skipped %v, want %v", skippedFiles, want)
+	}
+}
+
+// closedFS is an fs.FS that cannot be opened, so its folder cannot be listed.
+type closedFS struct{}
+
+func (closedFS) Open(string) (fs.File, error) { return nil, fs.ErrPermission }
+
+func TestLoadLenientUnreadableFolder(t *testing.T) {
+	notes, skipped, err := upgradenotes.LoadLenient(closedFS{})
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("LoadLenient error = %v, want it to wrap fs.ErrPermission", err)
+	}
+	if notes != nil || skipped != nil {
+		t.Errorf("LoadLenient = %v, %v with an error, want no notes and no problems",
+			notes, skipped)
+	}
+}
+
+func TestIsNoteFile(t *testing.T) {
+	for name, want := range map[string]bool{
+		"a.yaml": true, "_header.md": false, "a.yml": false, "a.yaml.orig": false, "yaml": false,
+	} {
+		if got := upgradenotes.IsNoteFile(name); got != want {
+			t.Errorf("IsNoteFile(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
 func TestParseDecodesANote(t *testing.T) {
 	n, err := upgradenotes.Parse("belt-guard.yaml", []byte(validNote("belt-guard")))
 	if err != nil {
@@ -151,6 +209,7 @@ func TestParseErrors(t *testing.T) {
 			nil,
 		},
 		{"not YAML", "id: [x\n", "", nil},
+		{"null second document", validNote("x") + "---\n~\n", "", upgradenotes.ErrSecondDocument},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,6 +227,38 @@ func TestParseErrors(t *testing.T) {
 				t.Errorf("Parse error %q: want it to wrap %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// TestParseAcceptsTrailingEmptyDocuments checks that a "---" with nothing
+// after it, or with a comment only, still parses as the one note.
+func TestParseAcceptsTrailingEmptyDocuments(t *testing.T) {
+	for _, tail := range []string{"---\n", "---\n# end\n", "---\n---\n", "...\n"} {
+		n, err := upgradenotes.Parse("x.yaml", []byte(validNote("x")+tail))
+		if err != nil {
+			t.Errorf("Parse with tail %q: %v", tail, err)
+			continue
+		}
+		if n.ID != "x" {
+			t.Errorf("Parse with tail %q: ID = %q, want x", tail, n.ID)
+		}
+	}
+}
+
+// TestParseSecondDocumentSyntaxError checks that bad YAML after a separator
+// is reported as that error, with the file name, and not as a second note.
+func TestParseSecondDocumentSyntaxError(t *testing.T) {
+	_, err := upgradenotes.Parse("x.yaml", []byte(validNote("x")+"---\n: : bad ["))
+	if err == nil {
+		t.Fatal("Parse: want an error, got nil")
+	}
+	if errors.Is(err, upgradenotes.ErrSecondDocument) {
+		t.Errorf("Parse error %q wraps ErrSecondDocument; want the syntax error", err)
+	}
+	for _, want := range []string{"x.yaml", "did not find expected key"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("Parse error %q does not name %q", err, want)
+		}
 	}
 }
 

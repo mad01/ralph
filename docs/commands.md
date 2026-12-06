@@ -115,7 +115,12 @@ Pulls the dotfiles repo and recipe sources, syncs remote packages, and applies a
 15. Cleanup (if `--enable-cleanup` or `auto_cleanup` is set)
 16. Print report summary
 
-A pull or a changed `ref` can move a recipe source to another commit. ralph then shows the upgrade notes the move brought: the notes in the source's `docs/upgrade-notes/` that are new since the old commit. They print on stderr after the summary, and under `-o json` they go into the report's `upgrade_notes` field instead. ralph only shows a note's steps; it never runs them. `apply`, `sync` and `clean` show them too when they move a source, and a dry run moves nothing, so it shows none. `enable`, `disable` and `migrate` can also move a source to a changed pinned `ref` when they load the config, and they show no notes: run `ralph notes show --source <name>` to read what the source ships.
+A pull or a changed `ref` can move a recipe source to another commit. ralph then shows the upgrade notes the move brought: the note files in the source's `docs/upgrade-notes/` that the old commit did not have. A new file counts whatever date the note carries, since a note can merge days after its date. One case is different. When the old commit had no note files at all, only notes dated on or after that commit's date count. That way a source that gains its notes folder does not show every older note at once. They print on stderr after the summary, and under `-o json` they go into the report's `upgrade_notes` field instead. ralph only shows a note's steps; it never runs them. `apply`, `sync` and `clean` show them too when they move a source, and a dry run moves nothing, so it shows none. `enable`, `disable` and `migrate` can also move a source to a changed pinned `ref` when they load the config, and they show no notes: run `ralph notes show --source <name>` to read what the source ships. If a run fails or is cut off after it moved a source, the next run does not show that source's notes again; `ralph notes show --source <name>` lists them.
+
+Notes never fail a run or change its exit code. Two warnings can appear on stderr instead, also under `-o json`:
+
+- `Warning: recipe source '<name>' moved, but its upgrade notes could not be read: <reason>`: ralph could not list the notes folder or read the old commit, for example in a shallow clone that lacks it. That source shows no notes.
+- `Warning: recipe source '<name>' moved; skipped upgrade note files this ralph cannot read: <file> (<reason>)`: those files did not decode. The source's other notes still show. A key ralph does not know is ignored, so a note written for a newer ralph still shows.
 
 ### Flags
 
@@ -757,7 +762,7 @@ Builds the upgrade page from the note files, `_header.md` and `_legacy.md`, and 
 
 ### `ralph notes fill`
 
-`ralph notes fill <component> <version>` replaces the `since` item `<component> unreleased` with `<component> <version>` in every note file and keeps every other byte as it was. The version is `X.Y.Z`, with or without a leading `v`. It writes back only the files that change and prints each one, then a summary line. When it cannot fill a file, the error names that file and the command writes none. Honors the global `--dry-run` flag.
+`ralph notes fill <component> <version>` replaces the `since` item `<component> unreleased` with `<component> <version>` in every note file and keeps every other byte as it was. The version is `X.Y.Z`, with or without a leading `v`. It writes back only the files that change and prints each one, then a summary line. It skips a note file that is a symlink, so it never writes outside `--dir`. When it cannot fill a file, the error names that file and the command writes none. Honors the global `--dry-run` flag.
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -775,7 +780,9 @@ ralph notes show --component belt --from 2.28.0 --to 2.29.0
 # The notes a recipe source ships, as JSON
 ralph notes show --source thismoon -o json | jq -r '.notes[].title'
 
-# Write docs/UPGRADING.md, and fail in CI when it is stale
+# At release: write docs/UPGRADING.md, then check that it matches the notes.
+# This is a release step, not a pull request check: pull requests do not
+# regenerate the page.
 ralph notes generate
 ralph notes generate --check
 

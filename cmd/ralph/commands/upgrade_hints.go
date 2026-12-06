@@ -6,8 +6,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/fatih/color"
@@ -19,23 +19,50 @@ import (
 
 // collectUpgradeNotes finds the upgrade notes each moved recipe source brought
 // and keeps them in rpt for the end of the run. A source whose notes cannot be
-// read gets one warning line on stderr and no notes: hints never fail a run
-// and never change its exit code.
+// read gets one warning line on stderr and no notes. A note file this ralph
+// cannot decode is skipped with one warning line for the source, and the
+// other notes still show. Hints never fail a run and never change its exit
+// code.
 func collectUpgradeNotes(rpt *report.Report, moves []config.SourceMove) {
 	for _, move := range mergeMoves(moves) {
-		notes, err := movedSourceNotes(move)
+		notes, skipped, err := movedSourceNotes(move)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, color.YellowString(
+			warnNotes(
 				"Warning: recipe source '%s' moved, but its upgrade notes could not be read: %s",
-				move.Name, strings.ReplaceAll(err.Error(), "\n", "; "),
-			))
+				move.Name,
+				err.Error(),
+			)
 			continue
+		}
+		if len(skipped) > 0 {
+			warnNotes(
+				"Warning: recipe source '%s' moved; skipped upgrade note files this ralph cannot read: %s",
+				move.Name,
+				skippedFiles(skipped),
+			)
 		}
 		if len(notes) > 0 {
 			rpt.UpgradeNotes = append(rpt.UpgradeNotes,
 				report.SourceNotes{Source: move.Name, Notes: notes})
 		}
 	}
+}
+
+// warnNotes prints one yellow warning line on stderr. The text after the
+// source name can come from the source's files, so it is made one line and
+// printable first.
+func warnNotes(format, source, detail string) {
+	detail = upgradenotes.Printable(strings.Join(strings.Fields(detail), " "))
+	fmt.Fprintln(os.Stderr, color.YellowString(format, source, detail))
+}
+
+// skippedFiles lists the skipped note files as "a.yaml (why); b.yaml (why)".
+func skippedFiles(skipped []upgradenotes.Problem) string {
+	parts := make([]string, 0, len(skipped))
+	for _, p := range skipped {
+		parts = append(parts, p.File+" ("+p.Message+")")
+	}
+	return strings.Join(parts, "; ")
 }
 
 // mergeMoves folds the moves of one source into one, from its first old head
@@ -66,44 +93,57 @@ func mergeMoves(moves []config.SourceMove) []config.SourceMove {
 }
 
 // movedSourceNotes returns the upgrade notes move brought to its checkout:
-// the notes in the notes folder now whose id the folder did not hold at
-// OldHead and whose date is on or after OldHead's commit date. The date rule
-// keeps notes converted from an older page out when the folder first appears.
-// A checkout with no notes folder gives no notes.
-func movedSourceNotes(move config.SourceMove) ([]upgradenotes.Note, error) {
+// the notes in the notes folder now whose file the folder did not hold at
+// OldHead. The file name is the identity, since hints run no Check. When the
+// folder held no note files at OldHead, the notes must also be dated on or
+// after OldHead's commit date, which keeps notes converted from an older
+// page out the day the folder first appears. skipped names the note files
+// that could not be decoded; the other notes still count. A checkout with no
+// notes folder gives no notes.
+func movedSourceNotes(move config.SourceMove) ([]upgradenotes.Note, []upgradenotes.Problem, error) {
 	dir := filepath.Join(move.Dir, upgradenotes.DefaultDir)
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
-	after, err := upgradenotes.Load(os.DirFS(dir))
+	after, skipped, err := upgradenotes.LoadLenient(os.DirFS(dir))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	before, err := noteIDsAt(move.Dir, move.OldHead)
+	before, err := noteFilesAt(move.Dir, move.OldHead)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	cutoff, err := gitutil.CommitDate(move.Dir, move.OldHead)
+	cutoff, err := firstNotesCutoff(move, before)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return upgradenotes.Added(before, after, cutoff)
+	notes, err := upgradenotes.Added(before, after, cutoff)
+	if err != nil {
+		return nil, nil, err
+	}
+	return notes, skipped, nil
 }
 
-// noteIDsAt returns the ids of the note files the notes folder of the
-// checkout in dir held at commit: the *.yaml file names without .yaml.
-func noteIDsAt(dir, commit string) ([]string, error) {
+// firstNotesCutoff returns the cutoff for Added: OldHead's commit date when
+// the notes folder held no note files at OldHead, else "" so that any new
+// note file counts, whatever its date.
+func firstNotesCutoff(move config.SourceMove, before []string) (string, error) {
+	if len(before) > 0 {
+		return "", nil
+	}
+	return gitutil.CommitDate(move.Dir, move.OldHead)
+}
+
+// noteFilesAt returns the names of the note files the notes folder of the
+// checkout in dir held at commit.
+func noteFilesAt(dir, commit string) ([]string, error) {
 	names, err := gitutil.FileNamesAt(dir, commit, upgradenotes.DefaultDir)
 	if err != nil {
 		return nil, err
 	}
-	var ids []string
-	for _, name := range names {
-		if path.Ext(name) == ".yaml" {
-			ids = append(ids, strings.TrimSuffix(name, ".yaml"))
-		}
-	}
-	return ids, nil
+	return slices.DeleteFunc(names, func(name string) bool {
+		return !upgradenotes.IsNoteFile(name)
+	}), nil
 }
 
 // printUpgradeHints prints the hint for each source in notes to w, each after

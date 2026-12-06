@@ -14,7 +14,8 @@ var (
 	pullRequest = regexp.MustCompile(`#\d+`)
 )
 
-// Problem is one place where a note departs from the form.
+// Problem is one place where a note departs from the form, as Check finds
+// it, or a note file LoadLenient skipped.
 type Problem struct {
 	File    string
 	Message string
@@ -109,14 +110,20 @@ func checkComponents(n Note) []string {
 }
 
 // checkText checks the four text fields, and that change names a pull request.
+// A control character in a text field is a fault: a terminal can act on it
+// when the text is printed.
 func checkText(n Note) []string {
 	fields := []struct{ name, text string }{
 		{"title", n.Title}, {"change", n.Change}, {"run", n.Run}, {"verify", n.Verify},
 	}
 	var msgs []string
 	for _, f := range fields {
-		if strings.TrimSpace(f.text) == "" {
+		switch {
+		case strings.TrimSpace(f.text) == "":
 			msgs = append(msgs, f.name+" is missing or empty")
+		case strings.ContainsFunc(f.text, isControl):
+			msgs = append(msgs, f.name+
+				" holds a control character; use only printable text, newlines and tabs")
 		}
 	}
 	if strings.TrimSpace(n.Change) != "" && !pullRequest.MatchString(n.Change) {

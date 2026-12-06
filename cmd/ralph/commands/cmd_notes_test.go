@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -400,6 +401,51 @@ func TestNotesGenerate_WritesAndChecksPage(t *testing.T) {
 	}
 }
 
+// The --check failure agrees in number with the notes, says the page is
+// rebuilt at release, and does not tell a pull request author to run
+// generate.
+func TestNotesGenerate_CheckMessage(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		ids  []string
+		want string // with the notes folder for %s
+	}{
+		{"one note", []string{"harvest-removed"}, "the 1 upgrade note in %s gives;"},
+		{
+			"two notes",
+			[]string{"harvest-removed", "brain-ask-removed"},
+			"the 2 upgrade notes in %s give;",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			isolateHome(t)
+			dir := t.TempDir()
+			for _, id := range tt.ids {
+				name := id + ".yaml"
+				writeTestFile(t, filepath.Join(dir, name),
+					readTestFile(t, filepath.Join(notesTestdata, name)))
+			}
+			out := filepath.Join(t.TempDir(), "UPGRADING.md")
+			writeTestFile(t, out, "stale\n")
+
+			res := runRalph(t, "notes", "generate", "--dir", dir, "--out", out, "--check")
+
+			if res.err == nil {
+				t.Fatal("--check on a stale page: no error")
+			}
+			msg := res.err.Error()
+			if want := fmt.Sprintf(tt.want, dir); !strings.Contains(msg, want) ||
+				!strings.Contains(msg, "the page is rebuilt at release") {
+				t.Errorf("error %q, want it to hold %q and say the page is rebuilt at release",
+					msg, want)
+			}
+			if strings.Contains(msg, "run ralph notes generate") {
+				t.Errorf("error %q tells the reader to run generate", msg)
+			}
+		})
+	}
+}
+
 func TestNotesGenerate_RefusesOnProblem(t *testing.T) {
 	isolateHome(t)
 	dir := seedNotes(t)
@@ -519,6 +565,32 @@ func TestNotesFill_RefusedFileWritesNothing(t *testing.T) {
 		t.Errorf("stdout = %q, want nothing", res.stdout)
 	}
 	checkUntouched(t, dir, before, "")
+}
+
+// A note file that is a symlink is not filled, so fill never writes through it
+// to a file outside --dir.
+func TestNotesFill_SkipsASymlink(t *testing.T) {
+	isolateHome(t)
+	dir := seedNotes(t)
+	target := filepath.Join(t.TempDir(), "outside.yaml")
+	body := readTestFile(t, filepath.Join(dir, "belt-main-checkout-guard.yaml"))
+	body = strings.Replace(body, "id: belt-main-checkout-guard", "id: linked", 1)
+	writeTestFile(t, target, body)
+	if err := os.Symlink(target, filepath.Join(dir, "linked.yaml")); err != nil {
+		t.Fatal(err)
+	}
+
+	res := runRalph(t, "notes", "fill", "belt", "2.29.0", "--dir", dir)
+
+	if res.err != nil {
+		t.Fatalf("notes fill: %v", res.err)
+	}
+	if got := readTestFile(t, target); got != body {
+		t.Errorf("fill wrote through the symlink; %s is now:\n%s", target, got)
+	}
+	if strings.Contains(res.stdout, "linked.yaml") {
+		t.Errorf("stdout names the symlink:\n%s", res.stdout)
+	}
 }
 
 func TestNotesFill_BadArguments(t *testing.T) {

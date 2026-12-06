@@ -7,34 +7,39 @@ import (
 	"time"
 )
 
-// Added returns the notes an update brought: the notes in after whose id is
-// not in before and whose date is on or after cutoff. before holds the note
-// ids the checkout had before the update, and cutoff is the commit date of
-// that checkout as YYYY-MM-DD. The date rule keeps older notes out when a repo
-// first gains its notes folder, such as notes converted from a page the
-// machine already had. An empty cutoff sets no date rule.
+// Added returns the notes an update brought: the notes in after whose File is
+// not in beforeFiles and whose date is on or after cutoff. beforeFiles holds
+// the names of the note files the checkout had before the update, in the form
+// File takes, such as x.yaml. The file name is the identity, not the id, so a
+// note whose id differs from its file name still matches its own file.
+//
+// cutoff is a date as YYYY-MM-DD, or empty for no date rule. Pass the commit
+// date of the old checkout only when beforeFiles is empty, the day a repo
+// first gains its note files: notes converted from a page the machine already
+// had would all look new. With note files before the update, pass "", so a
+// note is new when its file is new, even when it merged days after its date.
 //
 // The notes come newest first, and notes of one date keep their order in
-// after. Dates compare as YYYY-MM-DD text, so after should pass Check first.
-func Added(before []string, after []Note, cutoff string) ([]Note, error) {
+// after. Dates compare as YYYY-MM-DD text.
+func Added(beforeFiles []string, after []Note, cutoff string) ([]Note, error) {
 	if cutoff != "" {
 		if _, err := time.Parse(time.DateOnly, cutoff); err != nil {
 			return nil, fmt.Errorf("upgradenotes: cutoff %q is not a date as YYYY-MM-DD: %w",
 				cutoff, err)
 		}
 	}
-	seen := make(map[string]bool, len(before))
-	for _, id := range before {
-		seen[id] = true
+	seen := make(map[string]bool, len(beforeFiles))
+	for _, name := range beforeFiles {
+		seen[name] = true
 	}
 	var added []Note
 	for _, n := range after {
 		// Every date is on or after the empty cutoff.
-		if !seen[n.ID] && n.Date >= cutoff {
+		if !seen[n.File] && n.Date >= cutoff {
 			added = append(added, n)
 		}
 	}
-	sortNewestFirst(added)
+	SortNewestFirst(added)
 	return added, nil
 }
 
@@ -74,7 +79,7 @@ func InRange(notes []Note, r Range) ([]Note, error) {
 			picked = append(picked, n)
 		}
 	}
-	sortNewestFirst(picked)
+	SortNewestFirst(picked)
 	return picked, nil
 }
 
@@ -140,9 +145,9 @@ func sinceOf(n Note, component string) (sinceEntry, bool) {
 	return earliest, found
 }
 
-// sortNewestFirst sorts notes by date, newest first, and keeps the order of
-// notes with the same date.
-func sortNewestFirst(notes []Note) {
+// SortNewestFirst sorts notes in place by date, newest first, and keeps the
+// order of notes with the same date. Dates compare as YYYY-MM-DD text.
+func SortNewestFirst(notes []Note) {
 	slices.SortStableFunc(notes, func(a, b Note) int {
 		return strings.Compare(b.Date, a.Date)
 	})

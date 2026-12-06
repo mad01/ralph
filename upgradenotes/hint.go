@@ -3,6 +3,7 @@ package upgradenotes
 import (
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 // hintIndent is the indent of a label in Hint; the text under it takes two.
@@ -12,7 +13,8 @@ const hintIndent = "  "
 // brought. The first line names source and the number of notes. Each note
 // follows after a blank line: its date, components and title, then its
 // Change, Run and Verify text, each under its label and indented, so a
-// command copies as one clean line. The note text is kept as written.
+// command copies as one clean line. The note text is kept as written, except
+// that Printable replaces each control character.
 //
 // The notes keep the order given; Added returns them newest first. Hint adds
 // no colour and no markdown of its own, and returns "" for no notes.
@@ -22,7 +24,8 @@ func Hint(source string, notes []Note) string {
 
 // List returns plain text for a terminal that lists notes under title: title
 // on the first line, then each note after a blank line in the form Hint uses.
-// The notes keep the order given. List returns "" for no notes.
+// The text passes through Printable. The notes keep the order given. List
+// returns "" for no notes.
 func List(title string, notes []Note) string {
 	if len(notes) == 0 {
 		return ""
@@ -33,7 +36,27 @@ func List(title string, notes []Note) string {
 		b.WriteString("\n")
 		writeHintNote(&b, n)
 	}
-	return b.String()
+	return Printable(b.String())
+}
+
+// Printable returns s with each control character other than newline and tab
+// replaced by '?': the C0 range, DEL and the C1 range. A note file can come
+// from a repo the reader does not control, and a terminal acts on such a
+// character, for example to set the clipboard. Bytes that are not UTF-8 come
+// back as U+FFFD.
+func Printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if isControl(r) {
+			return '?'
+		}
+		return r
+	}, s)
+}
+
+// isControl reports whether r is a control character other than newline and
+// tab.
+func isControl(r rune) bool {
+	return r != '\n' && r != '\t' && unicode.IsControl(r)
 }
 
 // noteCount returns "1 new upgrade note" or "<n> new upgrade notes".

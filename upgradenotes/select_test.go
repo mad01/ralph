@@ -28,7 +28,7 @@ const (
 
 func TestAddedOnTestdata(t *testing.T) {
 	notes := loadTestdata(t)
-	all := ids(notes)
+	all := files(notes)
 	tests := []struct {
 		name   string
 		before []string
@@ -39,7 +39,7 @@ func TestAddedOnTestdata(t *testing.T) {
 			brainRemoved, harvestRemoved, beltGuard, harvestNew, srtRunMoves, ralphState,
 		}},
 		{"none new", all, "", nil},
-		{"two new", without(all, brainRemoved, harvestRemoved), "", []string{
+		{"two new", without(all, brainRemoved+".yaml", harvestRemoved+".yaml"), "", []string{
 			brainRemoved, harvestRemoved,
 		}},
 		{"cutoff on a note's date keeps it", nil, "2026-11-20", []string{
@@ -48,8 +48,11 @@ func TestAddedOnTestdata(t *testing.T) {
 		{"note dated before the cutoff is left out", nil, "2026-11-21", []string{
 			brainRemoved, harvestRemoved,
 		}},
-		{"seen id and cutoff together", []string{brainRemoved}, "2026-11-20", []string{
+		{"seen file and cutoff together", []string{brainRemoved + ".yaml"}, "2026-11-20", []string{
 			harvestRemoved, beltGuard,
+		}},
+		{"an id is not a file name", ids(notes), "", []string{
+			brainRemoved, harvestRemoved, beltGuard, harvestNew, srtRunMoves, ralphState,
 		}},
 		{"cutoff after every note", nil, "2026-12-01", nil},
 	}
@@ -82,6 +85,36 @@ func TestAddedKeepsInputOrderForOneDate(t *testing.T) {
 	}
 	if want := []string{"c", "a", "new", "b"}; !slices.Equal(ids(after), want) {
 		t.Errorf("Added reordered its input to %v, want %v", ids(after), want)
+	}
+}
+
+// TestAddedMatchesByFileName checks that a note whose id differs from its file
+// name is matched by the file: hints run no Check, so such a note must not
+// look new after every update.
+func TestAddedMatchesByFileName(t *testing.T) {
+	after := []upgradenotes.Note{
+		{ID: "renamed-id", Date: "2026-11-20", File: "old-name.yaml"},
+		{ID: "fresh", Date: "2026-11-21", File: "fresh.yaml"},
+	}
+	got, err := upgradenotes.Added([]string{"old-name.yaml"}, after, "")
+	if err != nil {
+		t.Fatalf("Added: %v", err)
+	}
+	if want := []string{"fresh"}; !slices.Equal(ids(got), want) {
+		t.Errorf("Added = %v, want %v", ids(got), want)
+	}
+}
+
+func TestSortNewestFirst(t *testing.T) {
+	notes := []upgradenotes.Note{
+		{ID: "b", Date: "2026-11-20"},
+		{ID: "old", Date: "2026-11-01"},
+		{ID: "a", Date: "2026-11-20"},
+		{ID: "new", Date: "2026-12-01"},
+	}
+	upgradenotes.SortNewestFirst(notes)
+	if want := []string{"new", "b", "a", "old"}; !slices.Equal(ids(notes), want) {
+		t.Errorf("SortNewestFirst = %v, want %v", ids(notes), want)
 	}
 }
 
@@ -290,6 +323,14 @@ func ids(notes []upgradenotes.Note) []string {
 	var out []string
 	for _, n := range notes {
 		out = append(out, n.ID)
+	}
+	return out
+}
+
+func files(notes []upgradenotes.Note) []string {
+	var out []string
+	for _, n := range notes {
+		out = append(out, n.File)
 	}
 	return out
 }

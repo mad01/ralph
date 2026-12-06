@@ -151,6 +151,7 @@ upgradenotes/                Public package for upgrade note files: Load, Check,
 - The bundled `ralph-upgrade-note` skill (`internal/skills/bundled/`) holds the input to collect, the note form and the rules. `ralph notes check --components ralph` checks the form, and `TestRepoNotesFollowTheForm` (`upgradenotes/repo_notes_test.go`) runs the same check, so CI gates it.
 - At a release, before the tag is pushed: `ralph notes fill ralph X.Y.Z`, then `ralph notes generate`, and commit the result. The release notes link to the page through `release.footer` in `.goreleaser.yml`.
 - `up`, `apply`, `sync` and `clean` show the notes a moved source brought (`cmd/ralph/commands/upgrade_hints.go`). `enable`, `disable` and `migrate` can also move a pinned source and show no notes: a known gap.
+- A note is new when its file name was not in the notes folder at the old head; the file name is the identity because hints run no `Check`. The old head's commit date is a cutoff only when the folder held no note files there, the day a repo gains its notes. Hints load with `upgradenotes.LoadLenient`: an unknown key is ignored, a file that still fails is skipped with one warning per source, and the text printed passes through `upgradenotes.Printable`.
 
 ## Conventions
 

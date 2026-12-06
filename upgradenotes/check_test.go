@@ -98,6 +98,21 @@ func TestCheckRules(t *testing.T) {
 		{"change without pull request", func(n *upgradenotes.Note) {
 			n.Change = "belt now refuses an edit in a main checkout."
 		}, released, "name the pull request"},
+		{"title with escape", func(n *upgradenotes.Note) {
+			n.Title = "guard\x1b[2J"
+		}, released, "title holds a control character"},
+		{"change with C1 control", func(n *upgradenotes.Note) {
+			n.Change = "(#511) \u009b2J"
+		}, released, "change holds a control character"},
+		{"run with clipboard sequence", func(n *upgradenotes.Note) {
+			n.Run = "ralph up\x1b]52;c;ZXZpbA==\x07\n"
+		}, released, "run holds a control character"},
+		{"verify with DEL", func(n *upgradenotes.Note) {
+			n.Verify = "belt doctor\x7f\n"
+		}, released, "verify holds a control character"},
+		{"run with tab and newlines", func(n *upgradenotes.Note) {
+			n.Run = "in order:\n\n\tralph up\n"
+		}, released, ""},
 		{
 			"since missing",
 			func(n *upgradenotes.Note) { n.Since = nil },
