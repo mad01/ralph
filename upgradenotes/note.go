@@ -14,6 +14,8 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -151,8 +153,11 @@ func Load(fsys fs.FS) ([]Note, error) {
 // update. It ignores a key Note does not know, so a note written for a newer
 // form still loads, and it skips a file that still fails to read or parse.
 //
+// It also skips a file that holds no title and no run text, because a YAML
+// file that is not a note decodes to that.
+//
 // It returns the notes that loaded, sorted by file name, and one Problem per
-// skipped file, whose Message says why. The error is non-nil only when fsys
+// skipped file, sorted by file name, whose Message says why. The error is non-nil only when fsys
 // cannot be listed; then there are no notes and no problems.
 func LoadLenient(fsys fs.FS) ([]Note, []Problem, error) {
 	notes, failed, err := loadAll(fsys, false)
@@ -161,9 +166,29 @@ func LoadLenient(fsys fs.FS) ([]Note, []Problem, error) {
 	}
 	var skipped []Problem
 	for _, f := range failed {
-		skipped = append(skipped, Problem{File: f.name, Message: f.cause.Error()})
+		reason := strings.TrimPrefix(f.cause.Error(), "upgradenotes: ")
+		skipped = append(skipped, Problem{File: f.name, Message: reason})
 	}
-	return notes, skipped, nil
+	kept := make([]Note, 0, len(notes))
+	for _, n := range notes {
+		if isBlank(n) {
+			skipped = append(skipped, Problem{File: n.File, Message: blankNote})
+			continue
+		}
+		kept = append(kept, n)
+	}
+	slices.SortFunc(skipped, func(a, b Problem) int { return strings.Compare(a.File, b.File) })
+	return kept, skipped, nil
+}
+
+// blankNote is why LoadLenient skips a file that decodes to a note with
+// nothing to show.
+const blankNote = "file holds no title and no run text"
+
+// isBlank reports whether n has nothing to show a reader. A YAML file that is
+// not a note decodes to such a note once unknown keys are ignored.
+func isBlank(n Note) bool {
+	return strings.TrimSpace(n.Title) == "" && strings.TrimSpace(n.Run) == ""
 }
 
 // failedFile is a note file loadAll could not load, and why.

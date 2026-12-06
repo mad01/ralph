@@ -92,6 +92,7 @@ func TestLoadLenientKeepsTheGoodNotes(t *testing.T) {
 		"bad.yaml": {Data: []byte(strings.Replace(
 			validNote("bad"), "title: main-checkout guard", "title: [a, b]", 1))},
 		"empty.yaml": {Data: []byte("")},
+		"other.yaml": {Data: []byte("foo: bar\n")},
 		"README.md":  {Data: []byte("# notes\n")},
 	}
 	notes, skipped, err := upgradenotes.LoadLenient(fsys)
@@ -104,11 +105,12 @@ func TestLoadLenientKeepsTheGoodNotes(t *testing.T) {
 	var skippedFiles []string
 	for _, p := range skipped {
 		skippedFiles = append(skippedFiles, p.File)
-		if p.Message == "" || strings.Contains(p.Message, p.File) {
+		if p.Message == "" || strings.Contains(p.Message, p.File) ||
+			strings.HasPrefix(p.Message, "upgradenotes:") {
 			t.Errorf("problem %q: want a reason that does not repeat the file name", p)
 		}
 	}
-	if want := []string{"bad.yaml", "empty.yaml"}; !slices.Equal(skippedFiles, want) {
+	if want := []string{"bad.yaml", "empty.yaml", "other.yaml"}; !slices.Equal(skippedFiles, want) {
 		t.Errorf("LoadLenient skipped %v, want %v", skippedFiles, want)
 	}
 }

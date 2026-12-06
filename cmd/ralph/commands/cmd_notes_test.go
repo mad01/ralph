@@ -619,3 +619,24 @@ func TestNotesFill_DryRunWritesNothing(t *testing.T) {
 	}
 	checkUntouched(t, dir, before, "")
 }
+
+// TestNotesShow_LoadErrorIsPrintable checks that a load error does not carry
+// control characters from a note file to the terminal.
+func TestNotesShow_LoadErrorIsPrintable(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	note := "\"x\\e]52;c;SGVsbG8=\\a\": 1\n"
+	if err := os.WriteFile(filepath.Join(dir, "bad.yaml"), []byte(note), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res := runRalph(t, "notes", "show", "--dir", dir)
+	if res.err == nil {
+		t.Fatal("notes show: want an error for a key Note does not know")
+	}
+	if msg := res.err.Error(); strings.ContainsAny(msg, "\x1b\x07") {
+		t.Errorf("error holds control characters: %q", msg)
+	} else if !strings.Contains(msg, "bad.yaml") {
+		t.Errorf("error = %q, want it to name bad.yaml", msg)
+	}
+}

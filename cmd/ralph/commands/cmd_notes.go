@@ -187,7 +187,10 @@ func loadNotes(dir string) (fs.FS, []upgradenotes.Note, error) {
 	}
 	notes, err := upgradenotes.Load(fsys)
 	if err != nil {
-		return nil, nil, fmt.Errorf("loading upgrade notes from %s:\n%w", dir, err)
+		// The error quotes text from the note files, which may come from
+		// another party's checkout, so it is made safe to print.
+		return nil, nil, fmt.Errorf(
+			"loading upgrade notes from %s:\n%s", dir, upgradenotes.Printable(err.Error()))
 	}
 	return fsys, notes, nil
 }
