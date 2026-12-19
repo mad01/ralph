@@ -614,7 +614,7 @@ hosts = ["work-laptop"]
 [recipes_config.overrides.deprecated-stuff]
 enable = false
 
-[recipes_config.overrides."thismoon/toss-bin"]
+[recipes_config.overrides."toss-bin/toss-bin"]
 vars = { alias_name = "del" }
 ```
 
