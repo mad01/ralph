@@ -190,7 +190,7 @@ body = 'toss-bin --safe-mode "$@"'
 
 ```toml
 # config.toml on a machine that wants the wrapper under a different name
-[recipes_config.overrides."thismoon/toss-bin"]
+[recipes_config.overrides."toss-bin/toss-bin"]
 vars = { alias_name = "del" }
 ```
 
