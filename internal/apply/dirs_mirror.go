@@ -135,11 +135,18 @@ func linkMirrorEntries(
 	entries []os.DirEntry,
 ) (linked, failed int) {
 	dim := color.New(color.Faint).SprintFunc()
-	place := placerFor(mirrorKind(dm.Action))
+	kind := mirrorKind(dm.Action)
+	place := placerFor(kind)
 	for _, entry := range mirrorEntries(dm, entries) {
 		fmt.Fprintf(s.out, "    %s → %s\n", dim(entry.link.Target), dim(entry.link.Source))
 
-		symlinkErr := place(s.out, entry.link, s.cfg.DotfilesRepoPath, s.link, s.opts.DryRun)
+		symlinkErr := place(
+			s.out,
+			entry.link,
+			s.cfg.DotfilesRepoPath,
+			s.actionFor(kind, entry.link),
+			s.opts.DryRun,
+		)
 		if errors.Is(symlinkErr, dotfile.ErrSkipped) {
 			linked++ // already in place, count as success
 		} else if symlinkErr != nil {

@@ -60,7 +60,7 @@ func CopyFile(
 			return nil
 		}
 		switch action {
-		case SymlinkActionBackup:
+		case SymlinkActionBackup, SymlinkActionReplaceOwnLink:
 			backupPath := makeBackupPath(absoluteTarget)
 			if dryRun {
 				fmt.Fprintf(

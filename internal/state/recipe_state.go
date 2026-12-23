@@ -256,6 +256,24 @@ func (s *RecipeState) AllPaths() map[string]bool {
 	return out
 }
 
+// AllLinks returns the target of every symlink and directory symlink the
+// state records, cleaned: the paths where a symlink on disk is one ralph made.
+func (s *RecipeState) AllLinks() map[string]bool {
+	out := map[string]bool{}
+	if s == nil {
+		return out
+	}
+	for _, art := range s.Recipes {
+		for _, p := range art.Symlinks {
+			out[filepath.Clean(p)] = true
+		}
+		for _, p := range art.DirSymlinks {
+			out[filepath.Clean(p)] = true
+		}
+	}
+	return out
+}
+
 // MergeRetry re-tracks artifacts that failed removal during cleanup so the next
 // run retries them, instead of dropping them from the manifest as permanent
 // garbage after a single transient failure. Only filesystem paths are merged;

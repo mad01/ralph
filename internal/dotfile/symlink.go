@@ -24,6 +24,11 @@ const (
 	SymlinkActionOverwrite
 	// SymlinkActionSkip skips symlinking if the target exists.
 	SymlinkActionSkip
+	// SymlinkActionReplaceOwnLink is SymlinkActionBackup for a target the
+	// caller knows ralph linked in an earlier run. A symlink found there is
+	// ralph's own and holds nothing of the user's, so it is replaced and no
+	// backup is kept. A file or a directory found there is backed up.
+	SymlinkActionReplaceOwnLink
 )
 
 var (
@@ -145,8 +150,10 @@ func CreateSymlink(
 		}
 	}
 
-	// backupPath is where the existing target was moved, if it was.
+	// backupPath is where the existing target was moved, if it was. ownLink
+	// says that target was a link ralph made, which is not kept as a backup.
 	var backupPath string
+	var ownLink bool
 	targetInfo, err := os.Lstat(absoluteTarget)
 	if err == nil {
 		if targetInfo.Mode()&os.ModeSymlink != 0 {
@@ -158,8 +165,14 @@ func CreateSymlink(
 			}
 		}
 
-		switch action {
-		case SymlinkActionBackup:
+		ownLink = replacesOwnLink(action, targetInfo)
+		switch {
+		case ownLink:
+			backupPath, err = moveOwnLinkAside(w, absoluteTarget, dryRun)
+			if err != nil {
+				return err
+			}
+		case action == SymlinkActionBackup || action == SymlinkActionReplaceOwnLink:
 			backupPath = makeBackupPath(absoluteTarget)
 			if dryRun {
 				fmt.Fprintf(
@@ -175,7 +188,7 @@ func CreateSymlink(
 					return fmt.Errorf("failed to backup '%s' to '%s': %w", absoluteTarget, backupPath, err)
 				}
 			}
-		case SymlinkActionOverwrite:
+		case action == SymlinkActionOverwrite:
 			if dryRun {
 				fmt.Fprintf(
 					w,
@@ -188,7 +201,7 @@ func CreateSymlink(
 					return fmt.Errorf("failed to remove existing target '%s' for overwrite: %w", absoluteTarget, err)
 				}
 			}
-		case SymlinkActionSkip:
+		case action == SymlinkActionSkip:
 			if targetInfo.Mode()&os.ModeSymlink != 0 {
 				linkTarget, readErr := os.Readlink(absoluteTarget)
 				if readErr == nil && linkTarget == absoluteSource {
@@ -218,9 +231,61 @@ func CreateSymlink(
 	if err := linkInPlace(absoluteSource, absoluteTarget, backupPath); err != nil {
 		return err
 	}
+	if ownLink {
+		dropOwnLink(w, backupPath)
+	}
 	fmt.Fprintf(w, "    %s\n", color.GreenString("linked"))
 	cleanupStaleBackups(w, absoluteTarget, absoluteSource, false)
 	return nil
+}
+
+// replacesOwnLink reports whether the existing target is replaced with no
+// backup kept: the action says ralph linked this target before, and what sits
+// there is a symlink.
+func replacesOwnLink(action SymlinkAction, targetInfo os.FileInfo) bool {
+	return action == SymlinkActionReplaceOwnLink && targetInfo.Mode()&os.ModeSymlink != 0
+}
+
+// moveOwnLinkAside moves the symlink ralph made at absoluteTarget out of the
+// way and returns where it went, so linkInPlace can put it back when the new
+// link fails. dropOwnLink removes it once the new link is in place. A dry
+// run moves nothing and returns "".
+func moveOwnLinkAside(w io.Writer, absoluteTarget string, dryRun bool) (string, error) {
+	was, err := os.Readlink(absoluteTarget)
+	if err != nil {
+		return "", fmt.Errorf("failed to read link '%s': %w", absoluteTarget, err)
+	}
+	if dryRun {
+		fmt.Fprintf(
+			w,
+			"    %s would replace link %s %s\n",
+			color.CyanString("[dry run]"),
+			faint("was →"),
+			faint(config.ShortenHome(was)),
+		)
+		return "", nil
+	}
+	fmt.Fprintf(
+		w,
+		"    %s %s %s\n",
+		color.YellowString("replacing link"),
+		faint("was →"),
+		faint(config.ShortenHome(was)),
+	)
+	asidePath := makeBackupPath(absoluteTarget)
+	if err := os.Rename(absoluteTarget, asidePath); err != nil {
+		return "", fmt.Errorf("failed to move '%s' to '%s': %w", absoluteTarget, asidePath, err)
+	}
+	return asidePath, nil
+}
+
+// dropOwnLink removes the link moveOwnLinkAside moved to asidePath. A failure
+// is a warning: the new link is in place, and the leftover is an old link.
+func dropOwnLink(w io.Writer, asidePath string) {
+	if err := os.Remove(asidePath); err != nil {
+		fmt.Fprintf(w, "    %s could not remove replaced link %s: %v\n",
+			color.YellowString("warning"), faint(config.ShortenHome(asidePath)), err)
+	}
 }
 
 // linkInPlace creates the symlink at absoluteTarget, making its parent
@@ -311,8 +376,10 @@ func CreateDirSymlink(
 		}
 	}
 
-	// backupPath is where the existing target was moved, if it was.
+	// backupPath is where the existing target was moved, if it was. ownLink
+	// says that target was a link ralph made, which is not kept as a backup.
 	var backupPath string
+	var ownLink bool
 	targetInfo, err := os.Lstat(absoluteTarget)
 	if err == nil {
 		if targetInfo.Mode()&os.ModeSymlink != 0 {
@@ -323,7 +390,12 @@ func CreateDirSymlink(
 				return nil
 			}
 			// It's a symlink but points elsewhere
-			backupPath, err = handleExistingTarget(w, absoluteTarget, action, dryRun)
+			ownLink = replacesOwnLink(action, targetInfo)
+			if ownLink {
+				backupPath, err = moveOwnLinkAside(w, absoluteTarget, dryRun)
+			} else {
+				backupPath, err = handleExistingTarget(w, absoluteTarget, action, dryRun)
+			}
 		} else if targetInfo.IsDir() {
 			backupPath, err = handleExistingDirTarget(w, absoluteTarget, action, dryRun)
 		} else {
@@ -344,6 +416,9 @@ func CreateDirSymlink(
 	if err := linkInPlace(absoluteSource, absoluteTarget, backupPath); err != nil {
 		return err
 	}
+	if ownLink {
+		dropOwnLink(w, backupPath)
+	}
 	fmt.Fprintf(w, "    %s\n", color.GreenString("linked"))
 	cleanupStaleBackups(w, absoluteTarget, absoluteSource, false)
 	return nil
@@ -359,7 +434,7 @@ func handleExistingTarget(
 	dryRun bool,
 ) (string, error) {
 	switch action {
-	case SymlinkActionBackup:
+	case SymlinkActionBackup, SymlinkActionReplaceOwnLink:
 		backupPath := makeBackupPath(absoluteTarget)
 		if dryRun {
 			fmt.Fprintf(
@@ -406,7 +481,7 @@ func handleExistingDirTarget(
 	dryRun bool,
 ) (string, error) {
 	switch action {
-	case SymlinkActionBackup:
+	case SymlinkActionBackup, SymlinkActionReplaceOwnLink:
 		backupPath := makeBackupPath(absoluteTarget)
 		if dryRun {
 			fmt.Fprintf(
