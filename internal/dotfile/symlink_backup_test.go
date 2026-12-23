@@ -166,3 +166,113 @@ func TestCreateDirSymlink_BackupOfForeignSymlinkSurvives(t *testing.T) {
 		assertLinksTo(t, baks[0], userDir)
 	}
 }
+
+// A link ralph made itself is replaced with no backup left next to it: a
+// backup inside a folder a tool scans (a skills folder) would load as a
+// second entry.
+func TestCreateSymlink_ReplaceOwnLinkLeavesNoBackup(t *testing.T) {
+	tempDir := t.TempDir()
+	repo := filepath.Join(tempDir, "repo")
+	createDummyFile(t, filepath.Join(repo, "old", "tool.conf"), "old")
+	createDummyFile(t, filepath.Join(repo, "new", "tool.conf"), "new")
+	target := filepath.Join(tempDir, "home", "tool.conf")
+	mustSymlink(t, filepath.Join(repo, "old", "tool.conf"), target)
+	cfg := config.Dotfile{Source: "new/tool.conf", Target: target}
+
+	if err := CreateSymlink(io.Discard, cfg, repo, SymlinkActionReplaceOwnLink, false); err != nil {
+		t.Fatalf("CreateSymlink: %v", err)
+	}
+
+	assertLinksTo(t, target, filepath.Join(repo, "new", "tool.conf"))
+	if baks := backupsOf(t, target); len(baks) != 0 {
+		t.Errorf("replacing ralph's own link left backups: %v", baks)
+	}
+}
+
+func TestCreateDirSymlink_ReplaceOwnLinkLeavesNoBackup(t *testing.T) {
+	tempDir := t.TempDir()
+	repo := filepath.Join(tempDir, "repo")
+	createDummyFile(t, filepath.Join(repo, "old", "skill", "SKILL.md"), "old")
+	createDummyFile(t, filepath.Join(repo, "new", "skill", "SKILL.md"), "new")
+	target := filepath.Join(tempDir, "home", "skills", "skill")
+	mustSymlink(t, filepath.Join(repo, "old", "skill"), target)
+	cfg := config.Dotfile{Source: "new/skill", Target: target}
+
+	if err := CreateDirSymlink(io.Discard, cfg, repo, SymlinkActionReplaceOwnLink, false); err != nil {
+		t.Fatalf("CreateDirSymlink: %v", err)
+	}
+
+	assertLinksTo(t, target, filepath.Join(repo, "new", "skill"))
+	if baks := backupsOf(t, target); len(baks) != 0 {
+		t.Errorf("replacing ralph's own link left backups: %v", baks)
+	}
+}
+
+// The action drops only a symlink. A file the user put where ralph's link
+// was holds data, so it is backed up like under SymlinkActionBackup.
+func TestCreateSymlink_ReplaceOwnLinkBacksUpAFile(t *testing.T) {
+	tempDir := t.TempDir()
+	repo := filepath.Join(tempDir, "repo")
+	createDummyFile(t, filepath.Join(repo, "tool.conf"), "ralph's")
+	target := filepath.Join(tempDir, "home", "tool.conf")
+	createDummyFile(t, target, "user data")
+	cfg := config.Dotfile{Source: "tool.conf", Target: target}
+
+	if err := CreateSymlink(io.Discard, cfg, repo, SymlinkActionReplaceOwnLink, false); err != nil {
+		t.Fatalf("CreateSymlink: %v", err)
+	}
+
+	baks := backupsOf(t, target)
+	if len(baks) != 1 {
+		t.Fatalf("got %d backups, want 1: %v", len(baks), baks)
+	}
+	got, err := os.ReadFile(baks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "user data" {
+		t.Errorf("backup holds %q, want the user's file", got)
+	}
+}
+
+// When the new link fails, ralph's old link must be back in place.
+func TestCreateSymlink_ReplaceOwnLinkFailedLinkRestoresOldLink(t *testing.T) {
+	tempDir := t.TempDir()
+	repo := filepath.Join(tempDir, "repo")
+	oldSource := filepath.Join(repo, "old", "tool.conf")
+	createDummyFile(t, oldSource, "old")
+	createDummyFile(t, filepath.Join(repo, "new", "tool.conf"), "new")
+	target := filepath.Join(tempDir, "home", "tool.conf")
+	mustSymlink(t, oldSource, target)
+	failSymlink(t)
+	cfg := config.Dotfile{Source: "new/tool.conf", Target: target}
+
+	if err := CreateSymlink(io.Discard, cfg, repo, SymlinkActionReplaceOwnLink, false); err == nil {
+		t.Fatal("CreateSymlink returned nil, want the link error")
+	}
+
+	assertLinksTo(t, target, oldSource)
+	if baks := backupsOf(t, target); len(baks) != 0 {
+		t.Errorf("a failed replace left backups: %v", baks)
+	}
+}
+
+func TestCreateSymlink_ReplaceOwnLinkDryRunChangesNothing(t *testing.T) {
+	tempDir := t.TempDir()
+	repo := filepath.Join(tempDir, "repo")
+	oldSource := filepath.Join(repo, "old", "tool.conf")
+	createDummyFile(t, oldSource, "old")
+	createDummyFile(t, filepath.Join(repo, "new", "tool.conf"), "new")
+	target := filepath.Join(tempDir, "home", "tool.conf")
+	mustSymlink(t, oldSource, target)
+	cfg := config.Dotfile{Source: "new/tool.conf", Target: target}
+
+	if err := CreateSymlink(io.Discard, cfg, repo, SymlinkActionReplaceOwnLink, true); err != nil {
+		t.Fatalf("CreateSymlink: %v", err)
+	}
+
+	assertLinksTo(t, target, oldSource)
+	if baks := backupsOf(t, target); len(baks) != 0 {
+		t.Errorf("a dry run left backups: %v", baks)
+	}
+}

@@ -176,8 +176,10 @@ func placeDotfile(
 		repoPathForSymlink = "" // Processed template is an absolute path
 	}
 
-	place := placerFor(dotfileKind(df.Action))
-	symlinkErr = place(s.out, dotfileToSymlink, repoPathForSymlink, s.link, s.opts.DryRun)
+	kind := dotfileKind(df.Action)
+	symlinkErr = placerFor(kind)(
+		s.out, dotfileToSymlink, repoPathForSymlink, s.actionFor(kind, df), s.opts.DryRun,
+	)
 
 	// Cleanup for templated files: the processed template was copied to the
 	// target, so remove the temp file. Dry-run wrote nothing.

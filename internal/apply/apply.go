@@ -17,10 +17,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/mad01/ralph/internal/config"
 	"github.com/mad01/ralph/internal/dotfile"
 	"github.com/mad01/ralph/internal/report"
+	"github.com/mad01/ralph/internal/state"
 )
 
 // Options configures one apply run.
@@ -52,6 +54,7 @@ type Result struct {
 // a report step, and rpt.ExitCode says how the command should exit.
 func Run(cfg *config.Config, rpt *report.Report, opts Options) (Result, error) {
 	s := newSequence(cfg, rpt, opts)
+	s.owned = recordedLinks()
 	fmt.Fprintln(s.out, linkNote(s.link))
 	for _, p := range phases {
 		if err := p.run(s); err != nil {
@@ -70,6 +73,7 @@ type sequence struct {
 	out     io.Writer             // opts.Out, or io.Discard
 	errOut  io.Writer             // opts.Err, or os.Stderr
 	link    dotfile.SymlinkAction // what linking does with an existing target
+	owned   map[string]bool       // link targets the last run recorded, see recordedLinks
 	caveats []Caveat
 }
 
@@ -133,6 +137,33 @@ func infallible[T any](step func(T)) func(T) error {
 		step(v)
 		return nil
 	}
+}
+
+// recordedLinks returns the link targets the last run recorded in the recipe
+// state. It only reads: a state file that is missing or cannot be read gives
+// no targets, so every existing link is then backed up like a stranger's.
+func recordedLinks() map[string]bool {
+	prev, err := state.Load()
+	if err != nil {
+		return nil
+	}
+	return prev.AllLinks()
+}
+
+// actionFor is the action for linking df, an artifact of kind. Under the
+// default backup action, a target ralph linked in an earlier run gets
+// SymlinkActionReplaceOwnLink, so replacing ralph's own link leaves no backup
+// next to it. Copies and the other actions keep s.link, and so does a target
+// that does not expand; the creator reports that error itself.
+func (s *sequence) actionFor(kind state.ArtifactKind, df config.Dotfile) dotfile.SymlinkAction {
+	if s.link != dotfile.SymlinkActionBackup || kind == state.KindCopy {
+		return s.link
+	}
+	target, err := linkTarget(df)
+	if err != nil || !s.owned[filepath.Clean(target)] {
+		return s.link
+	}
+	return dotfile.SymlinkActionReplaceOwnLink
 }
 
 // symlinkAction picks what linking a dotfile does with an existing target:

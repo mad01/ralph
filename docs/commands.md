@@ -134,7 +134,7 @@ Notes never fail a run or change its exit code. Two warnings can appear on stder
 | `--reset-builds` | `false` | Clear all build state before running, forcing every package and `once` build to rebuild. Not needed to recover a deleted binary — a missing `install_path` self-heals on a plain `ralph up` (see [packages › change detection](packages.md#change-detection)). |
 | `--enable-cleanup` | `false` | After apply, remove orphaned artifacts owned by recipes that disappeared or are disabled. Honors per-recipe `delete_behavior`. Removes nothing when a sync step failed in the same run. See [recipes](recipes.md#recipe-deletion-and-cleanup). |
 
-If neither `--overwrite` nor `--skip` is provided, existing files are backed up before being replaced.
+If neither `--overwrite` nor `--skip` is provided, existing files are backed up before being replaced. The backup is `<target>.bak.<timestamp>`, next to the target. One case leaves no backup: a symlink at a target that an earlier run recorded as a recipe's link. ralph made that link, so it holds nothing of yours, and it is replaced.
 
 ### Examples
 
@@ -289,7 +289,7 @@ Applies all configurations defined in your config file. It runs the same apply s
 | `--reset-builds` | `false` | Clear all build state before running, forcing every package and `once` build to rebuild. Not needed to recover a deleted binary — a missing `install_path` self-heals on a plain `ralph up` (see [packages › change detection](packages.md#change-detection)). |
 | `--enable-cleanup` | `false` | After apply, remove orphaned artifacts owned by recipes that disappeared or are disabled. Honors per-recipe `delete_behavior`. See [recipes](recipes.md#recipe-deletion-and-cleanup). |
 
-If neither `--overwrite` nor `--skip` is provided, existing files are backed up before being replaced.
+If neither `--overwrite` nor `--skip` is provided, existing files are backed up before being replaced. The backup is `<target>.bak.<timestamp>`, next to the target. One case leaves no backup: a symlink at a target that an earlier run recorded as a recipe's link. ralph made that link, so it holds nothing of yours, and it is replaced.
 
 ### Examples
 
