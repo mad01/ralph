@@ -1,17 +1,58 @@
+# Weekly version updates, one grouped pull request per ecosystem. Dependabot
+# waits 3 days by default before it proposes a new release, so a bad one can be
+# pulled first. No cooldown key is set on purpose: the default is the wait we
+# want. Security updates, a repository setting, skip the schedule, the wait and
+# these groups: they open when an advisory hits a dependency listed here.
+#
+# No prefix cuts a release: a release is a pushed v* tag. The prefix only
+# decides whether .goreleaser.yml lists the commit in the release notes.
 version: 2
 updates:
+  # The release notes leave "chore" out.
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00" # UTC
+    groups:
+      go-modules:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+    assignees: [mad01]
     commit-message:
       prefix: chore
       include: scope
 
+  # "/" covers .github/workflows. The release notes list "ci".
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00" # UTC
+    groups:
+      github-actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+    assignees: [mad01]
     commit-message:
       prefix: ci
+      include: scope
+
+  # The base images in Dockerfile, which only the integration tests and the
+  # sandbox use. The release notes leave "test" out.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00" # UTC
+    groups:
+      docker-images:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+    assignees: [mad01]
+    commit-message:
+      prefix: test
       include: scope
