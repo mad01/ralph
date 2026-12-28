@@ -1,0 +1,34 @@
+name: govulncheck
+
+# Reports known vulnerabilities in code ralph calls, from the Go standard
+# library and from Go modules. It runs on pull requests that change go.mod or
+# go.sum, and weekly, because a new advisory can land with no code change. It
+# is a workflow of its own, apart from CI, so a new advisory turns this check
+# red without failing CI on unrelated changes.
+
+on:
+  pull_request:
+    paths:
+      - go.mod
+      - go.sum
+      - .github/workflows/govulncheck.yml
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    # The darwin build is the one that ships.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
