@@ -1,7 +1,7 @@
 // Package buildinfo reports which build of ralph is running: the version
 // string, the commit it was built from, the last release tag, and when it was
 // built. The four values are injected at link time (see the Makefile and
-// .goreleaser.yml); whatever the linker did not set is recovered from the
+// .github/workflows/release.yml); whatever the linker did not set is recovered from the
 // metadata the Go toolchain stamps into every binary.
 //
 // It backs `ralph version -o json`, which prints the four values as one object.
@@ -24,7 +24,7 @@ const shortSHALen = 7
 
 // Build metadata set at link time with `-ldflags -X`. Version keeps its
 // historical meaning: the short commit for local and fleet builds, the release
-// tag for goreleaser builds.
+// version with no leading v for release builds.
 var (
 	Version   = devVersion
 	Commit    string

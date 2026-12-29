@@ -694,6 +694,20 @@ No additional flags.
 ralph graph
 ```
 
+## `ralph docs`
+
+Prints the operating doc built into the binary: how ralph runs, where its config and state live, the known failure modes and the first moves when something is off. It is [operating.md](../operating.md) with this build's default paths filled in. It reads no config, so it works when the config is broken.
+
+### Flags
+
+No additional flags.
+
+### Examples
+
+```bash
+ralph docs
+```
+
 ## `ralph install-skills`
 
 Installs ralph's bundled Claude Code skills into `~/.claude/skills/`. Skills help Claude understand how to work with ralph configurations, recipes, and troubleshooting.
@@ -781,8 +795,8 @@ ralph notes show --component belt --from 2.28.0 --to 2.29.0
 ralph notes show --source thismoon -o json | jq -r '.notes[].title'
 
 # At release: write docs/UPGRADING.md, then check that it matches the notes.
-# This is a release step, not a pull request check: pull requests do not
-# regenerate the page.
+# This is a release step: a pull request with a change does not regenerate
+# the page.
 ralph notes generate
 ralph notes generate --check
 
@@ -793,7 +807,7 @@ ralph notes fill belt v2.29.0
 ## `ralph version`
 
 Prints the ralph version string: the short git commit for a local or fleet
-build, the release version for a GoReleaser build. Build metadata is embedded
+build, the release version (`0.5.0`, no leading `v`) for a release build. Build metadata is embedded
 at build time via `-ldflags`. A binary built without them (a plain `go build`,
 or `go install github.com/mad01/ralph/cmd/ralph@main`) falls back to the commit
 and timestamp the Go toolchain stamps into every binary.
@@ -811,7 +825,7 @@ With `-o json` it prints the full build metadata object:
 
 | Field | Contents |
 |---|---|
-| `version` | Short commit for local and fleet builds, release version for GoReleaser builds |
+| `version` | Short commit for local and fleet builds, release version with no leading `v` for release builds |
 | `commit` | Full 40-character commit the binary was built from |
 | `tag` | Last release tag reachable from that commit (`git describe --tags --abbrev=0`) |
 | `build_time` | When the binary was built, UTC RFC3339 |

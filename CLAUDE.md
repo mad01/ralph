@@ -18,11 +18,14 @@ A Go CLI tool for managing dotfiles and shell configurations. Uses a TOML config
 | Apply only | `./ralph up --no-sync` |
 | Check outdated | `./ralph outdated` |
 | Install skills | `./ralph install-skills` |
+| Print the operating doc | `./ralph docs` |
 | Sandbox | `make sandbox` |
 
 ## Architecture
 
 ```
+embed.go, facts.go           The operating doc (operating.md) and the default paths it is rendered with
+
 cmd/ralph/
   main.go                    Thin entry point, calls commands.Execute()
   commands/
@@ -49,6 +52,7 @@ cmd/ralph/
     upgrade_hints.go         Show the upgrade notes a recipe source gained when it moved (stderr, JSON report upgrade_notes)
     cmd_install_skills.go    ralph install-skills - install ralph's bundled Claude Code skills into ~/.claude/skills/
     cmd_migrate.go           ralph migrate - update broken symlinks (--status for plan preview)
+    cmd_docs.go              ralph docs - print operating.md, rendered with facts.go; loads no config
     cmd_outdated.go          ralph outdated - check for newer versions of packages
     cmd_version.go           ralph version (-o json emits the four-field build object — cross-tool convention)
 
@@ -56,6 +60,8 @@ configs/examples/
   examples.go                Embeds default.config.toml, the starter config ralph init writes
 
 internal/
+  agentdoc/
+    agentdoc.go              Render operating.md with Facts; agentdoctest/ holds the test gate for it
   apply/
     apply.go                 Run (the apply sequence), Options, the ordered phase list: a run and a declare step per phase
     manifest.go              IntendedManifest: walks the phase list calling each declare step; owned vs ownerless paths
@@ -149,7 +155,7 @@ upgradenotes/                Public package for upgrade note files: Load, Check,
 - In a note, `change` says what changed, with the pull request number as `#NNN`. `run` gives commands to paste and says who needs them. `verify` gives a command and the output that shows it worked, and it also passes for a user who already did the step. `since` is `ralph unreleased`.
 - A pull request does not edit or regenerate `docs/UPGRADING.md`. Two open pull requests that both regenerate it conflict.
 - The bundled `ralph-upgrade-note` skill (`internal/skills/bundled/`) holds the input to collect, the note form and the rules. `ralph notes check --components ralph` checks the form, and `TestRepoNotesFollowTheForm` (`upgradenotes/repo_notes_test.go`) runs the same check, so CI gates it.
-- At a release, before the tag is pushed: `ralph notes fill ralph X.Y.Z`, then `ralph notes generate`, and commit the result. The release notes link to the page through `release.footer` in `.goreleaser.yml`.
+- At a release, the `release-pr-notes` job in `.github/workflows/release.yml` runs `make notes-release` (`ralph notes fill`, then `ralph notes generate`) and commits the result to the release pull request (`.github/scripts/notes-fill-release-pr.sh`). A CI job of the same name fails the release pull request until that is done. `.github/scripts/release-footer.sh` adds the link to the page to the release notes.
 - `up`, `apply`, `sync` and `clean` show the notes a moved source brought (`cmd/ralph/commands/upgrade_hints.go`). `enable`, `disable` and `migrate` can also move a pinned source and show no notes: a known gap.
 - A note is new when its file name was not in the notes folder at the old head; the file name is the identity because hints run no `Check`. The old head's commit date is a cutoff only when the folder held no note files there, the day a repo gains its notes. Hints load with `upgradenotes.LoadLenient`: an unknown key is ignored, a file that still fails is skipped with one warning per source, and the text printed passes through `upgradenotes.Printable`.
 
@@ -209,7 +215,18 @@ The reason for a design decision is written once, in `docs/adr/NNNN-slug.md`. Co
 
 ## Documentation
 
+`operating.md` is embedded in the binary and is a Go template: write a default path as a placeholder from `facts.go`. `llms_test.go` fails when a link in `llms.txt` names no file.
+
 ```
+why.md                   The problem ralph solves and its non-goals
+architecture.md          The parts and the data flow, for a reader new to the code
+config.md                Where the config lives and the environment variables; the schema is docs/configuration.md
+operating.md             How ralph runs, failure modes, first moves; `ralph docs` prints it
+SECURITY.md              What counts as a security issue and how to report one
+CHANGELOG.md             Written by release-please; do not edit
+llms.txt                 Index of the docs for language models
+AGENTS.md                Symlink to this file
+
 docs/
   getting-started.md     Zero to working setup
   commands.md            All commands with flags and examples
@@ -221,6 +238,7 @@ docs/
   migration.md           Symlink migration after reorganization
   UPGRADING.md           Steps a user runs after updating ralph, generated from upgrade-notes/ at release
   upgrade-notes/         One note file per upgrade step, plus _header.md for the page
+  releasing.md           How a release is cut, its artifacts and how to verify them
   adr/                   Decision records, one file per decision
 
 examples/
@@ -252,7 +270,9 @@ make format         # goimports + golines @100 (gofumpt base)
 make format-check   # what CI runs; fails if a file needs formatting or a formatter is missing
 ```
 
-CI (`.github/workflows/ci.yml`) installs the same pinned formatters, runs `make format-check`, `go vet`, golangci-lint and `go test -race ./...` on every PR and push, and the Docker integration suites on pushes to main. The release workflow runs the unit tests before GoReleaser. Bump a tool by editing its `*_VERSION` variable in the Makefile; Dependabot covers `go.mod`, the workflow actions and the `Dockerfile` base images, not these.
+CI (`.github/workflows/ci.yml`) installs the same pinned formatters, runs `make format-check`, `go vet`, golangci-lint and `go test -race ./...` on every PR and push, and the Docker integration suites on pushes to main. `ci-ok` sums up every job and is the one required check. Bump a tool by editing its `*_VERSION` variable in the Makefile; Dependabot covers `go.mod`, the workflow actions and the `Dockerfile` base images, not these.
+
+release-please cuts releases from the commit types on main: `fix:` and `feat:` release, `docs:`, `chore:`, `ci:` and `test:` do not (`docs/releasing.md`). Give the commit and the PR title the right type. Test a change to `.github/scripts/` with `bash .github/scripts/release-scripts-test.sh`.
 
 Build embeds four values into `internal/buildinfo` via `-ldflags`: the short commit as the version string, the full commit, the last tag (`git describe --tags --abbrev=0`), and the build time. Each is optional — outside a git checkout the Makefile passes an empty value and `buildinfo.Get()` falls back to what the Go toolchain stamped in.
 

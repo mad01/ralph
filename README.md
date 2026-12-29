@@ -116,6 +116,10 @@ pattern.
 | [Templating](docs/templating.md) | Go template system for dotfiles |
 | [Migration](docs/migration.md) | Symlink migration after reorganization |
 | [Upgrading](docs/UPGRADING.md) | Steps to run after updating ralph, with the first release that needs each |
+| [Operating](operating.md) | How ralph runs, its failure modes and the first moves when it breaks; `ralph docs` prints it |
+| [Why](why.md) | The problem ralph solves, and what it leaves out |
+| [Architecture](architecture.md) | The parts of ralph and how a run flows through them |
+| [Releasing](docs/releasing.md) | How a release is cut, and how to verify a download |
 
 ## Upgrading
 
@@ -145,16 +149,13 @@ source's notes again; `ralph notes show --source <name>` lists them.
 
 ## Releases
 
-Releases are tag-driven: pushing a `v*` tag runs GoReleaser in CI, which
-builds a darwin/arm64 binary (ralph targets macOS), embeds the build metadata
-via ldflags, and publishes a tar.gz archive with checksums and a changelog to
-the [Releases](https://github.com/mad01/ralph/releases) page.
-
-Before pushing a tag, run `ralph notes fill ralph X.Y.Z` and
-`ralph notes generate`, and commit the result. That writes the version into the
-new note files and regenerates [docs/UPGRADING.md](docs/UPGRADING.md). Every
-release's notes end with a link to that page at the tag; a release no entry
-names needs no upgrade steps.
+Each release on the [Releases](https://github.com/mad01/ralph/releases) page
+has a darwin/arm64 binary (ralph targets macOS) in a tar.gz archive, and
+checksums signed with cosign. [docs/releasing.md](docs/releasing.md) says how a
+release is cut and how to verify a download, and [CHANGELOG.md](CHANGELOG.md)
+lists what changed. Every release's notes end with a link to
+[docs/UPGRADING.md](docs/UPGRADING.md) at the tag; a release no entry names
+needs no upgrade steps.
 
 `ralph version` prints which build you are running, and `ralph version -o json`
 prints its version, commit, tag, and build time. See
