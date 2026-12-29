@@ -4,11 +4,10 @@
 # want. Security updates, a repository setting, skip the schedule, the wait and
 # these groups: they open when an advisory hits a dependency listed here.
 #
-# No prefix cuts a release: a release is a pushed v* tag. The prefix only
-# decides whether .goreleaser.yml lists the commit in the release notes.
+# release-please reads the prefix: "chore", "ci" and "test" cut no release and
+# stay out of the changelog (docs/releasing.md).
 version: 2
 updates:
-  # The release notes leave "chore" out.
   - package-ecosystem: gomod
     directory: /
     schedule:
@@ -24,7 +23,7 @@ updates:
       prefix: chore
       include: scope
 
-  # "/" covers .github/workflows. The release notes list "ci".
+  # "/" covers .github/workflows.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -41,7 +40,7 @@ updates:
       include: scope
 
   # The base images in Dockerfile, which only the integration tests and the
-  # sandbox use. The release notes leave "test" out.
+  # sandbox use.
   - package-ecosystem: docker
     directory: /
     schedule:

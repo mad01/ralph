@@ -47,4 +47,4 @@ Write `run` as commands a user can paste, and say who needs the step when it is 
 
 ## Cutting a release
 
-Before the tag is pushed, run `ralph notes fill ralph X.Y.Z` and `ralph notes generate`, and commit the result. The release notes link to this page at the tag.
+The release workflow writes the new version into the notes and rebuilds this page on the release pull request, so the tag holds both. The release notes link to this page at the tag.

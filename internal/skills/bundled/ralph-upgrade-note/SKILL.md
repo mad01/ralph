@@ -96,9 +96,9 @@ summary; the note is for a user who updates. Say what is different on their
 machine and what they run, and leave out how the code got there.
 
 Do not edit `docs/UPGRADING.md`, and do not run `ralph notes generate` in the
-pull request. The release step generates the page: before the tag is pushed,
-`ralph notes fill ralph X.Y.Z`, then `ralph notes generate`, and the result is
-committed. Two open pull requests that both regenerate the page conflict.
+pull request. The release step generates the page: the release workflow runs
+`ralph notes fill ralph X.Y.Z`, then `ralph notes generate`, on the release
+pull request. Two open pull requests that both regenerate the page conflict.
 
 Then report the result in this shape:
 

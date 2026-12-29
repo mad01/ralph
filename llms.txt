@@ -1,0 +1,29 @@
+# ralph
+
+> ralph is a dotfiles manager written in Go. A TOML config declares symlinks, copies, shell config, git repos, build hooks and packages, and `ralph up` makes the machine match it. A run with no change does nothing.
+
+ralph is one Go module, `github.com/mad01/ralph`, and a single CLI with no daemon. Released binaries are darwin/arm64 only; other platforms build from source. The CLI prints its agent-facing docs with `ralph docs` and checks a setup with `ralph doctor`.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/mad01/ralph/main/README.md): what ralph does, how to install it and a first config
+- [Getting started](https://raw.githubusercontent.com/mad01/ralph/main/docs/getting-started.md): from nothing to a working setup
+- [Operating](https://raw.githubusercontent.com/mad01/ralph/main/operating.md): how ralph runs, where its config and state live, its failure modes and the first moves when it breaks
+- [Commands](https://raw.githubusercontent.com/mad01/ralph/main/docs/commands.md): every command, flag, exit code and JSON document
+- [Config](https://raw.githubusercontent.com/mad01/ralph/main/config.md): where the config lives and the environment variables that move it
+- [Configuration reference](https://raw.githubusercontent.com/mad01/ralph/main/docs/configuration.md): every section and key of config.toml and recipe.toml
+- [Recipes](https://raw.githubusercontent.com/mad01/ralph/main/docs/recipes.md): splitting a config into recipes, remote recipe sources, waves and cleanup
+- [Packages](https://raw.githubusercontent.com/mad01/ralph/main/docs/packages.md): building and updating tools from source
+- [Templating](https://raw.githubusercontent.com/mad01/ralph/main/docs/templating.md): Go templates in dotfiles
+- [Workflows](https://raw.githubusercontent.com/mad01/ralph/main/docs/workflows.md): daily use
+- [Migration](https://raw.githubusercontent.com/mad01/ralph/main/docs/migration.md): fixing symlinks after moving files in the dotfiles repo
+- [Upgrading](https://raw.githubusercontent.com/mad01/ralph/main/docs/UPGRADING.md): steps to run after updating ralph
+- [Why](https://raw.githubusercontent.com/mad01/ralph/main/why.md): the problem ralph solves and what it leaves out
+- [Security](https://raw.githubusercontent.com/mad01/ralph/main/SECURITY.md): what counts as a security issue and how to report one
+- [Changelog](https://raw.githubusercontent.com/mad01/ralph/main/CHANGELOG.md): what changed in each release
+
+## Working on ralph
+
+- [Architecture](https://raw.githubusercontent.com/mad01/ralph/main/architecture.md): the parts of ralph and how a run flows through them
+- [Releasing](https://raw.githubusercontent.com/mad01/ralph/main/docs/releasing.md): how a release is cut, and how to verify a download with cosign
+- [Agent instructions](https://raw.githubusercontent.com/mad01/ralph/main/CLAUDE.md): the file map, rules and invariants for a coding agent that changes this repo

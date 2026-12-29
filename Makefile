@@ -24,7 +24,7 @@ GOFUMPT_VERSION := v0.12.0
 GOLANGCI_LINT_VERSION := v2.15.0
 FORMAT_TOOLS := goimports golines gofumpt
 
-.PHONY: all build install test test-integration test-integration-basic test-integration-builds-once test-integration-builds-git test-integration-doctor-report test-integration-apply-report test-integration-dryrun test-integration-list-packages test-integration-apply-packages test-integration-cleanup-delete test-integration-cleanup-abandon test-integration-cleanup-safety test-integration-idempotent-skip test-integration-disable-cleanup lint format format-check check-format-tools clean sandbox install_deps install_format_deps install_lint_deps golangci-lint-version help
+.PHONY: all build install test test-integration test-integration-basic test-integration-builds-once test-integration-builds-git test-integration-doctor-report test-integration-apply-report test-integration-dryrun test-integration-list-packages test-integration-apply-packages test-integration-cleanup-delete test-integration-cleanup-abandon test-integration-cleanup-safety test-integration-idempotent-skip test-integration-disable-cleanup lint format format-check check-format-tools clean sandbox install_deps install_format_deps install_lint_deps golangci-lint-version notes-release help
 
 all: build
 
@@ -183,6 +183,12 @@ install_lint_deps:
 golangci-lint-version:
 	@echo $(GOLANGCI_LINT_VERSION)
 
+# The release workflow runs this on the release PR, and CI checks its result.
+notes-release:
+	@test -n "$(VERSION)" || { echo "usage: make notes-release VERSION=X.Y.Z" >&2; exit 2; }
+	@go run $(CMD_PATH) notes fill ralph "$(VERSION)"
+	@go run $(CMD_PATH) notes generate
+
 help:
 	@echo "Available targets:"
 	@echo "  all                              - Build the binary (default)"
@@ -212,4 +218,5 @@ help:
 	@echo "  install_format_deps              - Install the pinned goimports, golines and gofumpt"
 	@echo "  install_lint_deps                - Install the pinned golangci-lint"
 	@echo "  golangci-lint-version            - Print the pinned golangci-lint version (read by CI)"
+	@echo "  notes-release                    - Fill VERSION=X.Y.Z into the upgrade notes and rebuild docs/UPGRADING.md"
 	@echo "  help                             - Show this help message"

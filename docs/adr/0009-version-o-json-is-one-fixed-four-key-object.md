@@ -28,7 +28,7 @@ The alternatives were not recorded.
 - All four keys are always present. A value the build could not
   determine is the empty string, so a reader parses one fixed shape.
 - `version` is the short commit for a local or fleet build and the
-  release version for a GoReleaser build. `commit` is the full commit,
+  release version, with no leading `v`, for a release build. `commit` is the full commit,
   `tag` the last release tag, and `build_time` the build time in UTC
   RFC3339.
 - The key names are frozen. `buildinfo.Info` holds them, and ralph uses
