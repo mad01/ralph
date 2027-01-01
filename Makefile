@@ -44,9 +44,13 @@ install: build
 	fi
 	@echo "$(BINARY_NAME) installed to $(GOBIN)/$(BINARY_NAME)"
 
+# The limit is per package. 30s was too short on a busy machine: packages that
+# run subprocesses timed out while the tests themselves passed.
+TEST_TIMEOUT ?= 120s
+
 test:
-	@echo "Running tests with 30s timeout..."
-	@go test ./... -v -timeout 30s
+	@echo "Running tests with $(TEST_TIMEOUT) timeout..."
+	@go test ./... -v -timeout $(TEST_TIMEOUT)
 
 test-integration:
 	@echo "Running all integration tests..."
