@@ -262,6 +262,7 @@ examples/
 
 ```bash
 cd ~/code/src/github.com/mad01/ralph
+make check          # build, test, lint and format-check: the gate
 make build          # produces ./ralph in the repo root
 make install        # build + copy to GOBIN ($(go env GOBIN) or $HOME/go/bin)
 make install_deps   # pinned goimports, golines, gofumpt and golangci-lint (versions in the Makefile)
@@ -269,6 +270,8 @@ make lint           # golangci-lint
 make format         # goimports + golines @100 (gofumpt base)
 make format-check   # what CI runs; fails if a file needs formatting or a formatter is missing
 ```
+
+A change is done when `make check` passes after the last edit. Report its last lines and its exit code.
 
 CI (`.github/workflows/ci.yml`) installs the same pinned formatters, runs `make format-check`, `go vet`, golangci-lint and `go test -race ./...` on every PR and push, and the Docker integration suites on pushes to main. `ci-ok` sums up every job and is the one required check. Bump a tool by editing its `*_VERSION` variable in the Makefile; Dependabot covers `go.mod`, the workflow actions and the `Dockerfile` base images, not these.
 
