@@ -24,7 +24,7 @@ GOFUMPT_VERSION := v0.12.0
 GOLANGCI_LINT_VERSION := v2.15.0
 FORMAT_TOOLS := goimports golines gofumpt
 
-.PHONY: all build install test test-integration test-integration-basic test-integration-builds-once test-integration-builds-git test-integration-doctor-report test-integration-apply-report test-integration-dryrun test-integration-list-packages test-integration-apply-packages test-integration-cleanup-delete test-integration-cleanup-abandon test-integration-cleanup-safety test-integration-idempotent-skip test-integration-disable-cleanup lint format format-check check-format-tools clean sandbox install_deps install_format_deps install_lint_deps golangci-lint-version notes-release help
+.PHONY: all build install test test-integration test-integration-basic test-integration-builds-once test-integration-builds-git test-integration-doctor-report test-integration-apply-report test-integration-dryrun test-integration-list-packages test-integration-apply-packages test-integration-cleanup-delete test-integration-cleanup-abandon test-integration-cleanup-safety test-integration-idempotent-skip test-integration-disable-cleanup lint format format-check check-format-tools clean sandbox install_deps install_format_deps install_lint_deps golangci-lint-version notes-release help check
 
 all: build
 
@@ -220,3 +220,6 @@ help:
 	@echo "  golangci-lint-version            - Print the pinned golangci-lint version (read by CI)"
 	@echo "  notes-release                    - Fill VERSION=X.Y.Z into the upgrade notes and rebuild docs/UPGRADING.md"
 	@echo "  help                             - Show this help message"
+
+# The gate: a change is done when this passes after the last edit.
+check: build test lint format-check
